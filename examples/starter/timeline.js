@@ -24,6 +24,18 @@ export const SCENES = {
 
 export const TOTAL_SECONDS = 16;
 
+/**
+ * The voiceover: off. The starter has no voice.
+ *
+ * To add one, list a line per scene: `hook: {file: 'assets/vo/hook.mp3', start: 0.5, seconds: 3.2}`.
+ * `start` sits half a beat after the scene's cut, so the drop lands before the voice.
+ * `seconds` is the file's length (`ffprobe -v error -show_entries format=duration -of csv=p=0 file`).
+ * The score then mixes the voice in, ducks the music under it and masters a little quieter.
+ * The voice can be a recording, the Mac's `say` placeholder, or a generated voice from an add-on.
+ * `reference/speech.md` in the skill has the steps.
+ */
+export const VO = {};
+
 /** Repeatable jitter, so typing sounds and typed letters always agree. */
 const jitter = (seed) => {
   let s = seed >>> 0;

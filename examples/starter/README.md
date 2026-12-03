@@ -64,6 +64,7 @@ Check single frames and the contact sheet before capturing every frame. To previ
 3. **The timing**, in `timeline.js`, in whole bars. Then `npm run score`.
 4. **The camera**, in the `keys` list in `scenes.js`, so each close-up centres on what is there.
 5. **The sound levels**, after the music is final. Measure with `sfx-prominence.py` and `audio-check.py`.
+6. **A voice, if the video has one.** The starter's voice is off: `VO` in `timeline.js` is empty. List one line per scene there and the score mixes it in. `spokenLine` in `components.js` lights up each word as it is said. The skill's `reference/speech.md` has the steps. A generated voice comes from an add-on (`addons/README.md`).
 
 ## What it measured when it was checked
 

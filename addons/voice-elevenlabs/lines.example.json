@@ -1,0 +1,15 @@
+{
+  "voice_id": "DXFkLCBUTmvXpp2QwZjA",
+  "model_id": "eleven_v4",
+  "out": "assets/vo",
+  "lines": {
+    "hook": {
+      "say": "[quickly] Can't keep up with your messages?",
+      "show": "Can't keep up with your messages?"
+    },
+    "close": {
+      "say": "[quickly] Gorgias. Conversations that change everything.",
+      "show": "Gorgias. Conversations that change everything."
+    }
+  }
+}

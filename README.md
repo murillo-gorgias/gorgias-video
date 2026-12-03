@@ -1,6 +1,6 @@
 # gorgias-video
 
-A Claude Code skill that makes Gorgias videos from brief to finished file. Claude writes the script and the beat sheet, builds the video as a web page, makes the music in code, photographs the page frame by frame, checks the result and exports it. Every tool it uses is free and open source.
+A Claude Code skill that makes Gorgias videos from brief to finished file. Claude writes the script and the beat sheet, builds the video as a web page, makes the music in code, photographs the page frame by frame, checks the result and exports it. Every tool in the core is free and open source. Optional add-ons connect paid services you bring yourself, such as ElevenLabs for a generated voiceover.
 
 This file covers everything needed to run the skill: what to install, how to check it works, how to make a video and what to do when something fails. The brand fonts and logos are the one thing it does not include. The brand team shares those separately.
 
@@ -86,9 +86,14 @@ If you received the kit as `gorgias-brand.zip`, unzip it into your home folder w
 
 Keep one brand kit folder per computer, outside any video project and outside this skill. Never copy brand files into a project or into this repo. When the kit changes, replace the folder, and every video uses the new files on its next render.
 
-### 6. Optional: captions from a voice recording
+### 6. Optional: voiceover and add-ons
 
-Install Whisper only if your videos have a voiceover: `pip3 install -U openai-whisper`.
+The skill makes complete videos without any of this. Skip it unless your videos need a voice.
+
+- **Captions from a voice recording:** install Whisper, `pip3 install -U openai-whisper`.
+- **A generated voiceover:** the `voice-elevenlabs` add-on. Claude writes the lines, ElevenLabs reads them, and the words on screen light up as they are said. It needs your own ElevenLabs account, and every take spends your credits. Set it up with an API key or the ElevenLabs connector, as `addons/voice-elevenlabs/ADDON.md` describes.
+
+`addons/README.md` lists every add-on. Each one is a paid service you bring and pay for yourself. Claude offers one only when you ask for what it does.
 
 ### 7. Check that it works
 
@@ -118,6 +123,7 @@ Example requests:
 - "Use the gorgias-video skill to make a 20-second LinkedIn video about our new order tracking."
 - "Make an animated GIF for an email header that shows AI Agent answering a question."
 - "Turn this brief into a beat sheet for a 30-second YouTube video." Then paste the brief.
+- "Add a voiceover to this video." Claude uses the voice add-on if you set it up. If not, it says what the add-on needs and offers a free placeholder voice.
 
 Claude follows the workflow in `SKILL.md`:
 
@@ -142,6 +148,7 @@ Claude follows the workflow in `SKILL.md`:
 | `Port 8787 is busy` | Another preview is running. Stop it, or run `node <skill>/scripts/preview.js . --port 8788`. |
 | `npm run score` says `Cannot find module` with a path ending in `scripts/synth/dsp.ts` | The skill is not at `~/.claude/skills/gorgias-video`. Set `GORGIAS_VIDEO_SKILL` to its path (step 2). |
 | The preview shows a plain system font and no logo | The folder is being served some other way, such as `python3 -m http.server`. Use `npm run preview`. |
+| `No ElevenLabs API key` | The voice add-on is not set up. Follow `addons/voice-elevenlabs/ADDON.md`, or make the video without a generated voice. |
 | Claude does not seem to know the skill | Check that `~/.claude/skills/gorgias-video/SKILL.md` exists, then restart Claude Code. |
 
 ## What is in this repo
@@ -152,3 +159,4 @@ Claude follows the workflow in `SKILL.md`:
 - `scripts/`: the repeatable jobs as ffmpeg, Python and Node scripts: capture, preview, music, mixing, checks and exports. `scripts/README.md` lists each one.
 - `examples/starter/`: the starter video. Copy it for each new video.
 - `review/`: the review page for notes pinned to exact frames.
+- `addons/`: optional capabilities that need a paid service you bring, one folder each. `addons/README.md` lists them.

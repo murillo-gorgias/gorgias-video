@@ -13,6 +13,7 @@ Every script here has run on finished videos.
 | `preview.js` | Serves a video project for watching in a browser, with the brand kit at `/brand/`, the same way `capture.js` does. Warns about every brand file the kit lacks. | `node scripts/preview.js <project> [--port 8787]`, then open `http://127.0.0.1:8787/?play` |
 | `serve.js` | The local web server `capture.js` and `preview.js` share. Reads the brand kit from `GORGIAS_BRAND_KIT`, or `~/gorgias-brand`. Not run on its own. | — |
 | `synth/` | The music and sound-effect generator. A video's `score.ts` imports `studio.ts` (mix chain, core instruments) and `modern.ts` (the modern palette), and `analysis.ts` for audio-reactive parts. The score masters its own `mix.wav`. `synth/README.md` has the shape. | `node --experimental-strip-types score.ts` |
+| `synth/voice.ts` | A voiceover in the score: loads the lines listed in `VO`, cleans them, ducks the music and interface sounds under each line, sets the voice 6 LU over the music, reports how hard the limiter works on the words. Does nothing when `VO` is empty. | imported by `score.ts` |
 | `mix-audio.py` | Turns an audio list (file, start, trim, duration, gain, fades, loop, ducking) into one ffmpeg command and writes the mix, normalised to −12 LUFS. | `python3 scripts/mix-audio.py audio.json out/mix.wav [--target -12] [--peak -1] [--dry-run]` |
 | `assemble.sh` | Joins the frames and the mix into the H.264 master. `--blend K` averages sub-frames for motion blur. | `scripts/assemble.sh out/frames 30 out/mix.wav out/master.mp4 [--blend K]` |
 
@@ -42,6 +43,10 @@ Every script here has run on finished videos.
 | `silence.sh` | Finds silent stretches. Measures loudness first and uses the gating threshold as the cut-off. Flags leading and trailing silence. | `scripts/silence.sh recording.wav [min-seconds]` |
 | `transcribe.py` | Runs Whisper locally and writes captions as timed words with page breaks. Needs `pip3 install -U openai-whisper`, not installed by default. | `python3 scripts/transcribe.py voice.wav captions.json [--model small.en] [--language en]` |
 | `beat-finder.py` | Tempo, first downbeat and level per bar of a music track, so cuts land on the beat. For AI-made or licensed tracks. | `python3 scripts/beat-finder.py track.wav [--bpm 120]` |
+
+## Add-on scripts
+
+Scripts for optional paid services live with their add-on in `addons/`, not here. `addons/README.md` lists them.
 
 ## Rules
 

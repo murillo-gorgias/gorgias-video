@@ -6,8 +6,9 @@
  * Writes into out/:
  *   music.wav    the track, before mastering
  *   ui.wav       the interface sounds
- *   mix.wav      both, mastered: −12.4 LUFS, peaks at −4.7 dB, so the finished MP4 stays
- *                under −1 dBTP
+ *   voice.wav    the voiceover, placed and levelled (only when VO in timeline.js lists lines)
+ *   mix.wav      all of them, mastered: −12.4 LUFS without a voice, −13.5 with one. Peaks at
+ *                −4.7 dB, so the finished MP4 stays under −1 dBTP
  *
  * Style: modern minimalist electronic. Warm analog plucks, a soft driving bassline, a crisp
  * lo-fi groove, a future-bass drop for the close. 120 BPM, F major, swung 16ths.
@@ -23,12 +24,13 @@
  *   - Chords: PROG (one per bar) and the voicings in CH.
  *   - Drum patterns: the step lists in GROOVE (16 steps per bar).
  *   - Levels: MIX. Builds: the BUILDS block. Section loudness: the SECTIONS curve.
+ *   - Voice: list lines in VO in timeline.js. Its level and ducking: VOICE in scripts/synth/voice.ts.
  */
 import {mkdirSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {BAR, BEAT, CLOSE, HOOK, PRODUCT, SCENES, TEXT, TOTAL_SECONDS} from './timeline.js';
+import {BAR, BEAT, CLOSE, HOOK, PRODUCT, SCENES, TEXT, TOTAL_SECONDS, VO} from './timeline.js';
 
 /**
  * Where the gorgias-video skill lives. The synth files come from its scripts/synth/ folder.
@@ -41,11 +43,13 @@ const SYNTH = join(SKILL, 'scripts', 'synth');
 const {writeWav} = await import(join(SYNTH, 'dsp.ts'));
 const S = await import(join(SYNTH, 'studio.ts'));
 const V = await import(join(SYNTH, 'modern.ts'));
+const VX = await import(join(SYNTH, 'voice.ts'));
 
 /** A stereo buffer, as the synth files define it. */
 type Stereo = {readonly L: Float32Array; readonly R: Float32Array};
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const OUT = join(HERE, 'out');
 mkdirSync(OUT, {recursive: true});
 
 const LEN = TOTAL_SECONDS;
@@ -441,7 +445,13 @@ writeWav(join(OUT, 'ui.wav'), scaled(S.copy(ui), -4.4));
 
 /* ───────────────────────── Master ───────────────────────── */
 
-const TARGET = Number(process.env.TARGET ?? -12.4);
+/* ───────────────────────── Voice (off until VO lists lines) ───────────────────────── */
+
+const LINES = VX.voiceLines(VO);
+const voice = VX.loadVoice(LINES, HERE, LEN);
+
+/* With a voice, the master sits a little quieter so the limiter leaves the words alone. */
+const TARGET = Number(process.env.TARGET ?? (voice ? VX.VOICE.target : -12.4));
 const CEILING = Number(process.env.CEILING ?? -4.7);
 const premix = S.stereo(LEN);
 const musicIn = scaled(S.copy(music), -6);
@@ -449,8 +459,17 @@ const uiIn = scaled(S.copy(ui), -6);
 S.scale(uiIn, MIX.ui);
 // The music dips a couple of dB under each interface sound, so clicks and reveals read.
 S.compress(musicIn, {key: uiIn, threshold: -24, ratio: 2.5, attack: 0.002, release: 0.12, knee: 6});
+// Then both step aside under the voice, which is set against the ducked music.
+let voiceIn: Stereo | null = null;
+if (voice) {
+  S.multiply(musicIn, VX.duckCurve(LINES, LEN, VX.VOICE.duck));
+  S.multiply(uiIn, VX.duckCurve(LINES, LEN, VX.VOICE.uiDuck));
+  voiceIn = VX.levelVoice(voice, S.lufs(musicIn));
+  writeWav(join(OUT, 'voice.wav'), voiceIn);
+}
 S.sum(premix, musicIn, 1);
 S.sum(premix, uiIn, 1);
+if (voiceIn) S.sum(premix, voiceIn, 1);
 S.compress(premix, {threshold: -12, ratio: 1.5, attack: 0.02, release: 0.2, knee: 6});
 
 /** Drive the premix into the limiter; search for the drive that hits the loudness target. */
@@ -471,4 +490,5 @@ for (let i = 0; i < 12; i++) {
   best = m;
 }
 writeWav(join(OUT, 'mix.wav'), best);
-process.stdout.write(`Wrote out/music.wav, out/ui.wav, out/mix.wav. Mix: ${S.lufs(best).toFixed(2)} LUFS, peak ${S.peakDb(best).toFixed(2)} dBFS, drive ${((lo + hi) / 2).toFixed(2)} dB.\n`);
+if (voice) process.stdout.write(`${VX.limiterReport(premix, best, (lo + hi) / 2, LINES)}\n`);
+process.stdout.write(`Wrote out/music.wav, out/ui.wav, ${voice ? 'out/voice.wav, ' : ''}out/mix.wav. Mix: ${S.lufs(best).toFixed(2)} LUFS, peak ${S.peakDb(best).toFixed(2)} dBFS, drive ${((lo + hi) / 2).toFixed(2)} dB.\n`);

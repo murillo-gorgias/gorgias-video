@@ -8,6 +8,7 @@ A dependency-free music and sound-effect generator in TypeScript. Node runs it d
 | `modern.ts` | The modern palette: analog plucks, future-bass chords with a pitch scoop, a warm pad, sub and mid bass, vocal-like chops, lo-fi drums, vinyl, sub drops, downlifters, filter sweeps over a bus, mono low end, a Haas widener, air swooshes, the soft swell for reveals and checks, mechanical keys and clicks. The soft pluck and the glassy marimba stay for old scores only. | The default for product and launch videos. |
 | `dsp.ts` | Stereo buffers, the saw oscillator, the WAV writer. | Imported by the two above. |
 | `analysis.ts` | Levels per frame for audio-reactive visuals (`levels.json`). | When the picture follows the music. |
+| `voice.ts` | A voiceover in the score: loading, cleaning, ducking, levelling, and the limiter report. Works with any voice file. | When `VO` in the timing file lists lines. |
 | `instruments.ts` | The first instruments, which reviewers judged cheap. | Old scores only. |
 
 ## Write a score

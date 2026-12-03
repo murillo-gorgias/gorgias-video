@@ -3,7 +3,7 @@
  * Gorgias parts follow brand:core. The window is a neutral, made-up interface: swap it for
  * a recreation of the real product screen the video is about.
  */
-import {clamp, css, EASE, pop, prog} from './motion.js';
+import {clamp, css, EASE, lerp, pop, prog} from './motion.js';
 import {COLOR, FONT} from './theme.js';
 
 /** Make an element with styles and children. Strings become text. */
@@ -191,3 +191,36 @@ export const windowFrame = (width, height, background, children) =>
     },
     children,
   );
+
+/** How long a spoken word takes to turn from grey to its colour, in seconds. */
+const WORD_FADE = 0.12;
+
+/**
+ * A line of text that follows the voice, for videos with a voiceover. Unused by the starter.
+ *
+ * `words` lists what the screen shows: [text, index of the spoken word it lights up with, 'key' or null].
+ * The screen can keep its own spelling ("28%") while the voice says "twenty-eight percent".
+ * `timing` is that line's word timings, [[startMs, endMs], ...] from the start of its voice file.
+ * `start` is when the line begins (VO in timeline.js).
+ *
+ * Every word sits in grey from the start, so a muted viewer can read ahead, and turns to `color`
+ * as it is said. Key words turn coral. Doubles as burned-in captions. Returns an inline element
+ * with `update(seconds)`: call it from the scene's frame function.
+ */
+export const spokenLine = (words, timing, start, {color = COLOR.body, muted = '#B4AEA8', key = COLOR.coral} = {}) => {
+  const spans = words.map(([text, , isKey]) => h('span', {color: muted, fontWeight: isKey ? 500 : 'inherit'}, text));
+  const el = h('span', {}, spans.flatMap((s, i) => (i ? [document.createTextNode(' '), s] : [s])));
+  const rgb = (hex) => hex.match(/\w\w/g).map((x) => parseInt(x, 16));
+  const tone = (from, to, p) => {
+    const a = rgb(from);
+    const b = rgb(to);
+    return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], p))).join(',')})`;
+  };
+  el.update = (seconds) => {
+    words.forEach(([, index, isKey], i) => {
+      const said = start + timing[index][0] / 1000;
+      css(spans[i], {color: tone(muted, isKey ? key : color, clamp((seconds - said) / WORD_FADE))});
+    });
+  };
+  return el;
+};

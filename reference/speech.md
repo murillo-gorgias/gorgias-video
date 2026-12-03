@@ -38,17 +38,38 @@ A caption file is a list of words. Each word has a start time, an end time, the 
 
 When the video has a voice, the voice sets the scene lengths. The video follows the voice, never the other way round.
 
-1. **Generate or record speech per scene**, one file per scene.
-2. **Measure each file's length.** `ffprobe -v error -show_entries format=duration -of csv=p=0 scene-1.wav`.
-3. **Size each scene to its audio** plus a short breath: 0.3 to 0.5 s before and after.
-4. **Round each scene up to the beat grid** if there is music. The voice starts on a beat; the slack sits at the end of the scene.
-5. **Write the lengths into the timing file**, and build the picture from there.
+### Where the voice comes from
 
-For generated speech, any text-to-speech service that writes an audio file works. The Mac's built-in `say` command makes a placeholder voice for timing checks: `say -o scene-1.aiff "Can't keep up with your DMs?"`. Replace it with a real voice before sharing.
+- **A recording** the user supplies: one file per scene.
+- **A placeholder,** free, for timing drafts: the Mac's `say` command. `say -o hook.aiff "Can't keep up with your messages?"`. Replace it with a real voice before sharing.
+- **A generated voice,** with an add-on the user pays for. Only when the user asks for one. `addons/README.md` lists the add-ons and how to offer them.
+
+### Writing what the voice reads
+
+- **Keep two texts per line:** what the voice reads and what the screen shows. The screen keeps the real spelling ("28%"); the voice gets what it needs to say it right ("twenty-eight percent").
+- **Respell names a voice may misread,** and confirm the spoken form with the user.
+- **Never write acronyms with hyphens.** "B-F-C-M" reads slow and robotic, one letter at a time. Try the plain letters first.
+- **Test the tricky words in a sample** before generating or recording the rest: acronyms, brand names, numbers.
+- **Pace:** a calm voice reads slow for a 30-second social video. Ask for a faster read before speeding a file up. A file sped up with ffmpeg (`atempo=1.1`) keeps its pitch and sounds natural up to about 1.15×; scale the word timings by the same factor.
+
+### Timing the video to the voice
+
+1. **One file per scene.** Measure each one: `ffprobe -v error -show_entries format=duration -of csv=p=0 hook.mp3`.
+2. **Size each scene to its line plus a breath,** then round up to the beat grid. Whole bars first. If that runs long, two-beat bars at a scene's end keep every cut and drop on a first beat.
+3. **Start each line half a beat after its scene's cut,** so the drop lands before the voice and never fights it.
+4. **List the lines in `VO` in the timing file:** `{file, start, seconds}` per line. The starter's `VO` is empty until then.
+5. **Rebuild the score.** `scripts/synth/voice.ts` loads the lines, cleans them, ducks the music and masters a little quieter.
+
+### Words that follow the voice
+
+With word timings, each word on screen can turn from grey to ink as it is said, with key words in coral. That doubles as burned-in captions for viewers who watch muted. Use `spokenLine` in the starter's `components.js`. Word timings come from a generated voice, or from `transcribe.py` for a recording.
 
 ## Ducking
 
-Music drops under the voice. In the audio list, give the music clip `duckUnder` with the voice clip's name. `mix-audio.py` runs a sidechain compressor: the music ducks by about 8 dB with a 20 ms attack and a 300 ms release. Listen for pumping on short pauses; lengthen the release if the music breathes between words.
+Music drops under the voice.
+
+- **In a score,** `scripts/synth/voice.ts` does it: the music ducks 8 dB and the interface sounds 3 dB under each line, with an 80 ms ramp in and 350 ms out. The voice sits 6 LU over the ducked music. The master targets −13.5 LUFS with a voice, so the limiter takes about 1 dB off the words. The score prints that figure: aim for a median near 1 dB.
+- **In an audio list,** give the music clip `duckUnder` with the voice clip's name. `mix-audio.py` runs a sidechain compressor: the music ducks by about 8 dB with a 20 ms attack and a 300 ms release. Listen for pumping on short pauses; lengthen the release if the music breathes between words.
 
 ## Silence
 
