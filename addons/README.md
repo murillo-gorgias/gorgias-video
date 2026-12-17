@@ -9,6 +9,7 @@ The user who runs the skill pays for an add-on's service, with their own account
 | Add-on | What it adds | Service it needs | Without it |
 |---|---|---|---|
 | [`voice-elevenlabs/`](voice-elevenlabs/ADDON.md) | A generated voiceover: one file per line, with word timings for words that light up as they are said | ElevenLabs: an API key, or the ElevenLabs connector in Claude | Record a voice, or use the Mac's `say` placeholder (`reference/speech.md`) |
+| [`media-higgsfield/`](media-higgsfield/ADDON.md) | Generated pictures and footage, fixes to the video's own assets (sharper, background removed, another format), sound effects, and a music track when asked for outright | Higgsfield: an account with credits and the Higgsfield connector in Claude | Draw it in code, use your own photos and recordings, and keep the code-made score (`reference/sound.md`) |
 
 ## When Claude offers an add-on
 

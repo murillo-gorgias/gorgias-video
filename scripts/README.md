@@ -14,7 +14,9 @@ Every script here has run on finished videos.
 | `serve.js` | The local web server `capture.js` and `preview.js` share. Reads the brand kit from `GORGIAS_BRAND_KIT`, or `~/gorgias-brand`. Not run on its own. | — |
 | `synth/` | The music and sound-effect generator. A video's `score.ts` imports `studio.ts` (mix chain, core instruments) and `modern.ts` (the modern palette), and `analysis.ts` for audio-reactive parts. The score masters its own `mix.wav`. `synth/README.md` has the shape. | `node --experimental-strip-types score.ts` |
 | `synth/voice.ts` | A voiceover in the score: loads the lines listed in `VO`, cleans them, ducks the music and interface sounds under each line, sets the voice 6 LU over the music, reports how hard the limiter works on the words. Does nothing when `VO` is empty. | imported by `score.ts` |
+| `synth/sounds.ts` | Sound files in the score: `readStereo` loads any file ffmpeg reads, `fitTo` cuts or pads it to a length with a fade out. For recorded or library sound effects and outside music tracks. | imported by `score.ts` |
 | `mix-audio.py` | Turns an audio list (file, start, trim, duration, gain, fades, loop, ducking) into one ffmpeg command and writes the mix, normalised to −12 LUFS. | `python3 scripts/mix-audio.py audio.json out/mix.wav [--target -12] [--peak -1] [--dry-run]` |
+| `footage-frames.sh` | Turns a video clip into numbered pictures at the video's frame rate, so a scene shows it in step with the frame number through `footage()` in the starter's `components.js`. Drops the clip's sound. `--png` keeps transparency. Prints the line for `CLIPS` in `timeline.js`. | `scripts/footage-frames.sh clip.mp4 assets/clips/office 30 [--width W] [--from S] [--to S] [--png]` |
 | `assemble.sh` | Joins the frames and the mix into the H.264 master. `--blend K` averages sub-frames for motion blur. | `scripts/assemble.sh out/frames 30 out/mix.wav out/master.mp4 [--blend K]` |
 
 ## Checks

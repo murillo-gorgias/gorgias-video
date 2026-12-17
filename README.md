@@ -1,6 +1,6 @@
 # gorgias-video
 
-A Claude Code skill that makes Gorgias videos from brief to finished file. Claude writes the script and the beat sheet, builds the video as a web page, makes the music in code, photographs the page frame by frame, checks the result and exports it. Every tool in the core is free and open source. Optional add-ons connect paid services you bring yourself, such as ElevenLabs for a generated voiceover.
+A Claude Code skill that makes Gorgias videos from brief to finished file. Claude writes the script and the beat sheet, builds the video as a web page, makes the music in code, photographs the page frame by frame, checks the result and exports it. Every tool in the core is free and open source. Optional add-ons connect paid services you bring yourself, such as ElevenLabs for a generated voiceover or Higgsfield for generated pictures, footage and sound.
 
 This file covers everything needed to run the skill: what to install, how to check it works, how to make a video and what to do when something fails. The brand fonts and logos are the one thing it does not include. The brand team shares those separately.
 
@@ -88,10 +88,11 @@ Keep one brand kit folder per computer, outside any video project and outside th
 
 ### 6. Optional: voiceover and add-ons
 
-The skill makes complete videos without any of this. Skip it unless your videos need a voice.
+The skill makes complete videos without any of this. Skip it unless your videos need a voice or generated media.
 
 - **Captions from a voice recording:** install Whisper, `pip3 install -U openai-whisper`.
 - **A generated voiceover:** the `voice-elevenlabs` add-on. Claude writes the lines, ElevenLabs reads them, and the words on screen light up as they are said. It needs your own ElevenLabs account, and every take spends your credits. Set it up with an API key or the ElevenLabs connector, as `addons/voice-elevenlabs/ADDON.md` describes.
+- **Generated pictures, footage and sound:** the `media-higgsfield` add-on. Claude makes backgrounds, short clips and sound effects, fixes your own pictures and clips, and saves every result into the video's folder with a record of what it cost. It needs your own Higgsfield account and the Higgsfield connector, as `addons/media-higgsfield/ADDON.md` describes. Every generation spends your credits, and Claude quotes the price first.
 
 `addons/README.md` lists every add-on. Each one is a paid service you bring and pay for yourself. Claude offers one only when you ask for what it does.
 
@@ -124,6 +125,7 @@ Example requests:
 - "Make an animated GIF for an email header that shows AI Agent answering a question."
 - "Turn this brief into a beat sheet for a 30-second YouTube video." Then paste the brief.
 - "Add a voiceover to this video." Claude uses the voice add-on if you set it up. If not, it says what the add-on needs and offers a free placeholder voice.
+- "Put a short clip of a busy warehouse behind the headline." Claude uses the Higgsfield add-on if you set it up, and quotes the price before making anything.
 
 Claude follows the workflow in `SKILL.md`:
 
@@ -149,6 +151,7 @@ Claude follows the workflow in `SKILL.md`:
 | `npm run score` says `Cannot find module` with a path ending in `scripts/synth/dsp.ts` | The skill is not at `~/.claude/skills/gorgias-video`. Set `GORGIAS_VIDEO_SKILL` to its path (step 2). |
 | The preview shows a plain system font and no logo | The folder is being served some other way, such as `python3 -m http.server`. Use `npm run preview`. |
 | `No ElevenLabs API key` | The voice add-on is not set up. Follow `addons/voice-elevenlabs/ADDON.md`, or make the video without a generated voice. |
+| Claude says the Higgsfield tools are missing, or asks you to sign in | The Higgsfield add-on is not set up. Follow `addons/media-higgsfield/ADDON.md`, or make the video without generated media. |
 | Claude does not seem to know the skill | Check that `~/.claude/skills/gorgias-video/SKILL.md` exists, then restart Claude Code. |
 
 ## What is in this repo

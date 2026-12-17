@@ -65,6 +65,7 @@ Check single frames and the contact sheet before capturing every frame. To previ
 4. **The camera**, in the `keys` list in `scenes.js`, so each close-up centres on what is there.
 5. **The sound levels**, after the music is final. Measure with `sfx-prominence.py` and `audio-check.py`.
 6. **A voice, if the video has one.** The starter's voice is off: `VO` in `timeline.js` is empty. List one line per scene there and the score mixes it in. `spokenLine` in `components.js` lights up each word as it is said. The skill's `reference/speech.md` has the steps. A generated voice comes from an add-on (`addons/README.md`).
+7. **Footage, if the video has any.** The starter has none: `CLIPS` in `timeline.js` is empty. Turn a clip into pictures with the skill's `scripts/footage-frames.sh`, list it in `CLIPS`, and show it with `footage()` from `components.js`. The skill's `reference/tools/capture-pipeline.md` has the steps. Generated footage comes from an add-on (`addons/README.md`).
 
 ## What it measured when it was checked
 

@@ -9,6 +9,7 @@ A dependency-free music and sound-effect generator in TypeScript. Node runs it d
 | `dsp.ts` | Stereo buffers, the saw oscillator, the WAV writer. | Imported by the two above. |
 | `analysis.ts` | Levels per frame for audio-reactive visuals (`levels.json`). | When the picture follows the music. |
 | `voice.ts` | A voiceover in the score: loading, cleaning, ducking, levelling, and the limiter report. Works with any voice file. | When `VO` in the timing file lists lines. |
+| `sounds.ts` | Sound files in the score: load any audio file to stereo, and cut or pad it to a length with a fade out. | When the score uses a recorded, library or outside sound. |
 | `instruments.ts` | The first instruments, which reviewers judged cheap. | Old scores only. |
 
 ## Write a score

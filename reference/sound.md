@@ -128,6 +128,8 @@ Some visuals follow the music: a badge that glows on the kick, an equalizer. The
 
 Only when the person asking for the video wants one. An AI track lands on the asked tempo but picks its own bar start. Run `beat-finder.py` and cut on a found downbeat. The builds, stop and drops then need cutting by hand, while the interface stem stays code-made.
 
+Load the track in the score with `readStereo` from `synth/sounds.ts`, cut it to the video's length with `fitTo`, and put it on the music bus. The score then ducks, mixes and masters it like its own music. A recorded or library sound effect loads the same way and goes on the effects bus; re-level it with `sfx-prominence.py`.
+
 ## Joining picture and sound
 
 `assemble.sh out/frames 30 out/mix.wav out/master.mp4`. Keep the captured frames. A sound-only change then needs only the score and `assemble.sh`, with no new capture.

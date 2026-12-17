@@ -36,6 +36,16 @@ export const TOTAL_SECONDS = 16;
  */
 export const VO = {};
 
+/**
+ * Video clips shown in scenes: none. The starter has no footage.
+ *
+ * To add one, run `scripts/footage-frames.sh clip.mp4 assets/clips/office 30` and paste the line
+ * it prints: `office: {folder: 'assets/clips/office', fps: 30, frames: 150, start: 4, ext: 'jpg'}`.
+ * `start` is the second the clip's first picture shows. In the scene, put an `img()` where the
+ * clip goes and call `footage(el, CLIPS.office, seconds)` on every frame.
+ */
+export const CLIPS = {};
+
 /** Repeatable jitter, so typing sounds and typed letters always agree. */
 const jitter = (seed) => {
   let s = seed >>> 0;

@@ -14,6 +14,7 @@ my-video/
   score.ts          the music arrangement, reads timeline.js and scripts/synth/
   audio.json        the audio list for mix-audio.py
   assets/           this video's own icons, screenshots and images
+  assets/clips/     footage as numbered pictures, one folder per clip
                     (brand fonts and logos come from /brand/, never copied in)
   STORYBOARD.md     the beat sheet and how to change things
   out/              frames/, mix.wav, master.mp4, light.mp4 (not in git)
@@ -48,6 +49,20 @@ The capture loop waits until every hold is released before photographing. A hold
 **3. Fixed size, scale 1.** The body is exactly `VIDEO.width` by `VIDEO.height`, overflow hidden, margin 0. The browser opens at that size with a device scale factor of 1. For a sharper master, build the page at 2× and set the sizes accordingly, rather than capturing at a higher scale factor.
 
 **4. Fail loudly.** If a frame is not ready in time, the capture stops and names the hold. It never writes a blank frame and carries on. After capture, `frame-check.py` finds any frame that slipped through.
+
+## Footage in a scene
+
+A browser cannot jump a playing video to an exact frame reliably, so the page never plays a `<video>`. A clip becomes one picture per frame, and the scene swaps the picture each frame. The capture waits for each picture like any image, so a frame never shows a half-loaded clip. Checked 2026-12-17: every captured frame showed the right picture.
+
+```
+scripts/footage-frames.sh clip.mp4 assets/clips/office 30              # at the video's frame rate
+scripts/footage-frames.sh clip.mp4 assets/clips/office 30 --width 960 --from 2 --to 6
+scripts/footage-frames.sh cutout.webm assets/clips/person 30 --png     # keeps transparency
+```
+
+The script prints the line for `CLIPS` in `timeline.js`. In the scene, put an `img()` where the clip goes and call `footage(el, CLIPS.office, seconds)` from `components.js` on every frame. Before its `start` the clip holds its first picture; after its end it holds the last, or loops with `{loop: true}`. Scale the pictures to the size they show at with `--width`: a full-frame 1080p clip is about 300 KB a picture.
+
+The clip's own sound is dropped. Sound comes from the score, so it stays on the beat grid.
 
 ## Preview in a browser
 

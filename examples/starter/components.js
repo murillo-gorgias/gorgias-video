@@ -26,6 +26,22 @@ export const img = (src, style = {}) => {
 
 export const fill = (style = {}, children = []) => h('div', {position: 'absolute', inset: '0', ...style}, children);
 
+/**
+ * A video clip in a scene, shown as one picture per frame so the capture never catches it
+ * mid-load. Make the pictures with `scripts/footage-frames.sh`, list the clip in `CLIPS` in
+ * timeline.js, then call `footage(el, clip, seconds)` from the scene on every frame.
+ * Before `clip.start` it holds the first picture; after the end it holds the last, or loops
+ * with `{loop: true}`. `rate` plays it faster or slower (0.5 is half speed). A clip made with
+ * `--png` keeps its transparency and has `ext: 'png'`.
+ */
+export const footage = (el, clip, seconds, {loop = false, rate = 1} = {}) => {
+  // The small nudge keeps 39.9999 from rounding down to the previous picture.
+  const raw = Math.floor((seconds - clip.start) * clip.fps * rate + 1e-6);
+  const index = loop ? ((raw % clip.frames) + clip.frames) % clip.frames : Math.min(clip.frames - 1, Math.max(0, raw));
+  const src = `${clip.folder}/${String(index + 1).padStart(4, '0')}.${clip.ext || 'jpg'}`;
+  if (el.getAttribute('src') !== src) el.setAttribute('src', src);
+};
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** A small stroked line icon (24 grid), drawn from a list of path strings. */

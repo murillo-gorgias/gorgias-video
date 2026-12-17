@@ -1,11 +1,11 @@
 ---
 name: gorgias-video
-description: Make a Gorgias video from brief to finished file. Covers the script and beat sheet, brand and motion rules, recreated app interfaces with a moving camera, a code-made score with builds and drops, interface sounds, captions and voiceover, quality checks (including sound checks by measurement) and export, with scripts for the repeatable jobs and a starter project to copy. Optional paid add-ons, such as a generated voiceover with ElevenLabs, plug in when the user asks for them. Use when someone asks to plan, build, check, fix or export a Gorgias video, GIF or animated asset.
+description: Make a Gorgias video from brief to finished file. Covers the script and beat sheet, brand and motion rules, recreated app interfaces with a moving camera, a code-made score with builds and drops, interface sounds, captions and voiceover, quality checks (including sound checks by measurement) and export, with scripts for the repeatable jobs and a starter project to copy. Optional paid add-ons plug in when the user asks for them: a generated voiceover with ElevenLabs, and generated pictures, footage and sound with Higgsfield. Use when someone asks to plan, build, check, fix or export a Gorgias video, GIF or animated asset.
 ---
 
 # Gorgias video
 
-This skill takes a video from brief to finished file. Claude builds the video as a web page, photographs it frame by frame, makes the music in code, then checks and exports the result. Every tool in the core is free and open source. Optional add-ons connect paid services the user brings, such as ElevenLabs for a generated voice.
+This skill takes a video from brief to finished file. Claude builds the video as a web page, photographs it frame by frame, makes the music in code, then checks and exports the result. Every tool in the core is free and open source. Optional add-ons connect paid services the user brings, such as ElevenLabs for a generated voice or Higgsfield for generated pictures and footage.
 
 **First time on this computer?** Follow "Set it up" in `README.md` before step 1. Its "When something goes wrong" table explains the scripts' error messages.
 
@@ -26,7 +26,7 @@ Before building, read `reference/examples.md`. Rules prevent mistakes; the examp
 
 ## Add-ons
 
-Add-ons are optional capabilities that need a paid service the user brings, such as ElevenLabs for a generated voiceover. `addons/README.md` lists them.
+Add-ons are optional capabilities that need a paid service the user brings: ElevenLabs for a generated voiceover, Higgsfield for generated pictures, footage and sound. `addons/README.md` lists them.
 
 - **Build without them by default.** Every video works with the core alone.
 - **Offer one only when the user asks** for what it covers. Read its `ADDON.md` and run its readiness check.
