@@ -26,7 +26,13 @@ Use their answer for every later version of that video.
 
 1. Make a `review/` folder in the video's project folder.
 2. Copy `player.html` in as `index.html`.
-3. Copy in the master MP4 as `video.mp4`, and frame 0 as `poster.jpg`. Add `review/video.mp4` to the project's `.gitignore`; keep `notes.json` and `edits.json`.
+3. **Make a review copy of the master MP4** as `video.mp4`, with a keyframe every half second, and save frame 0 as `poster.jpg`. Add `review/video.mp4` to the project's `.gitignore`; keep `notes.json` and `edits.json`.
+
+   ```
+   ffmpeg -v error -y -i out/final.mp4 -c:v libx264 -preset medium -crf 18 -g 15 -keyint_min 15 -sc_threshold 0 -pix_fmt yuv420p -c:a copy -movflags +faststart review/video.mp4
+   ```
+
+   Set `-g` to half the frame rate (15 at 30 fps). A master often has a keyframe only every few seconds, and the browser must decode from the last keyframe on every jump. With one every half second, the picture follows the mouse while scrubbing and the timeline previews load fast. The copy is about 5 to 10% bigger and looks the same. For a shared page, if the copy goes over 15 MB, use `-crf 20`.
 4. **Copy in the sound layers** the score wrote, so the timeline can draw them. Convert each to a small file in `review/stems/`:
 
    ```

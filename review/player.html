@@ -4,7 +4,8 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap">
+<!-- Loads without blocking the page, so a review opened offline shows at once in the fallback fonts. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" media="print" id="fonts">
 <style>
 /*
  * An editing room in one page. The picture sits top left, the timeline below it, the notes on the right.
@@ -72,6 +73,8 @@ button { cursor: pointer; }
 .viewer { position: relative; background: var(--stage); border-radius: 12px; overflow: hidden; min-height: 0; display: grid; place-items: center; }
 .frame-box { position: relative; width: 0; height: 0; }
 .frame-box video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+/* Two players share the frame. The one standing by waits at the next cut, so a cut never waits for the video to seek. */
+.frame-box video.standby { opacity: 0; pointer-events: none; }
 .pins { position: absolute; inset: 0; }
 .frame-box.pinning { cursor: crosshair; }
 .pin-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--coral); color: #1B1A19; font: 500 12.5px/1 var(--sans); padding: 8px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; z-index: 3; }
@@ -143,8 +146,8 @@ kbd { font: 400 10.5px/1 var(--mono); border: 1px solid var(--rule); border-bott
 .marker { position: absolute; bottom: 0; width: 9px; height: 9px; margin-left: -4.5px; background: var(--text); clip-path: polygon(50% 100%, 0 0, 100% 0); }
 .note-dot { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--coral); border: 2px solid var(--card); padding: 0; z-index: 2; }
 .note-dot.done { background: var(--sage); }
-.ph-line { position: absolute; top: 30px; bottom: 0; width: 2px; margin-left: -1px; background: var(--coral); pointer-events: none; z-index: 5; }
-.ph-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--coral); pointer-events: none; z-index: 3; }
+.ph-line { position: absolute; top: 30px; bottom: 0; left: 0; width: 2px; margin-left: -1px; will-change: transform; background: var(--coral); pointer-events: none; z-index: 5; }
+.ph-head { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; will-change: transform; background: var(--coral); pointer-events: none; z-index: 3; }
 .ph-head::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 7px solid var(--coral); }
 .snap-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--head); pointer-events: none; z-index: 5; }
 .drop-line { position: absolute; width: 3px; margin-left: -1.5px; background: var(--coral); border-radius: 2px; pointer-events: none; z-index: 7; }
@@ -264,6 +267,7 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
         <div class="viewer" id="viewer">
           <div class="frame-box" id="frameBox">
             <video id="video" playsinline preload="auto"></video>
+            <video id="video2" class="standby" playsinline preload="none" aria-hidden="true"></video>
             <div class="pins" id="pins"></div>
             <div class="hold" id="hold" hidden><span id="holdText">This part is not in the render yet. Claude adds it when it renders your edit.</span></div>
             <div class="pin-hint" id="pinHint" hidden>Click the spot this note is about</div>
@@ -373,7 +377,17 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const video = $('video');
+  $('fonts').media = 'all';
+  /* Two players of the same video.mp4. `video` is the one on screen; the other stands by at the next cut. */
+  const decks = [$('video'), $('video2')];
+  let video = decks[0];
+  const spare = () => (video === decks[0] ? decks[1] : decks[0]);
+  /*
+   * The standby player stays nearly silent (−80 dB) instead of muted. Chrome stops the sound output of a
+   * muted or silent video, and restarting it on unmute froze the picture for about a quarter second at each cut.
+   */
+  const QUIET = 0.0001;
+  decks[1].volume = QUIET;
   const KINDS = ['video', 'overlay', 'voice', 'sfx', 'fx', 'music'];
   const KIND_NAME = { video: 'Picture', overlay: 'Overlay', voice: 'Voice', sfx: 'Sound effect', fx: 'Transition sound', music: 'Music' };
   const LANE_H = { video: 62, overlay: 28, voice: 46, music: 46, sfx: 26, fx: 26 };
@@ -392,7 +406,7 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
     cfg: null, fps: 30, dur: 1, ar: 16 / 9, vw: 1920,
     base: [], tracks: [], undo: [], redo: [], edited: false,
     view: 'edited', sel: null, tool: 'select', snap: true, pps: 60, fit: true,
-    T: 0, playing: false, rate: 1, last: 0, lastClip: null,
+    T: 0, playing: false, rate: 1,
     thumbs: [], thumbStep: 1, peaks: {},
     notes: [], filter: 'open', draft: null, pinning: false, activeId: null,
     store: null, mode: 'browser', me: null, names: {}, readOnly: false, isOwner: false,
@@ -718,68 +732,224 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
   };
 
   /* ---------- playback ---------- */
+  /*
+   * The video is the clock. While a stretch of the render plays, the playhead follows the video's own time,
+   * so the picture never fights the page and never seeks mid-stretch. At a cut the standby player, already
+   * parked on the next stretch's first frame, takes over. A seek in an MP4 decodes from the last keyframe,
+   * which can be seconds of work, so seeking only ever happens ahead of time, out of sight.
+   */
   let raf = 0;
+  /*
+   * Hand over a screen refresh plus half a frame before the cut. Chrome puts each frame up slightly before its
+   * time, so handing over any later let the first frame the edit removed flash on screen.
+   */
+  const cutEarly = () => 0.5 / S.fps + 0.025;
+  /*
+   * A paused video takes about a third of a second to run steadily: Chrome shows a frame, then waits for its
+   * sound output to start. The standby player starts that much ahead of time, hidden and silent, from a spot
+   * just before its cut. The page measures the delay at every start and uses it for the next cut. Changing
+   * playback speed to catch up does not work: Chrome applies the new speed late, and overshot the cut by eight frames.
+   */
+  const PREROLL = 0.6;
+  const STEADY = 0.1;
+  /* Start a little earlier still: a standby player that lands late makes the cut hold its last frame. */
+  const START_MARGIN = 0.025;
+  const startDelay = { est: 0.3, seen: false };
   const native = () => S.view === 'original' || !S.edited;
   const showHold = (on, none) => {
+    if ($('hold').hidden === !on && !on) return;
     $('hold').hidden = !on;
     if (on) $('holdText').textContent = none ? 'No picture here in your edit.' : 'This part is not in the render yet. Claude adds it when it renders your edit.';
   };
-  const drive = (playing) => {
-    const p = mapT(S.T);
-    showHold(p.hold || p.none, p.none);
-    if (p.none) { if (!video.paused) video.pause(); return; }
-    if (!playing) { video.currentTime = p.hold ? p.mt : centre(frameOf(p.mt)); return; }
-    if (p.hold) {
-      if (!video.paused) video.pause();
-      if (Math.abs(video.currentTime - p.mt) > 0.02) video.currentTime = p.mt;
-      S.lastClip = null;
-      return;
+  /* Seek without piling up: while a seek runs, only the latest wish waits, and it goes when the seek lands. */
+  const setTime = (v, t) => {
+    if (v.seeking) { v.wantT = t; return; }
+    v.wantT = null;
+    if (Math.abs(v.currentTime - t) < 1e-4) return;
+    v.currentTime = t;
+  };
+  decks.forEach((v) => v.addEventListener('seeked', () => {
+    if (v.wantT != null) { const t = v.wantT; v.wantT = null; if (Math.abs(v.currentTime - t) >= 1e-4) v.currentTime = t; return; }
+    if (v === video) renderPins();
+  }));
+
+  /* The edit as stretches of timeline. Each plays render time from m, or holds a still where the render has nothing. */
+  const plan = () => {
+    const p = picture();
+    if (!p) return [{ start: 0, end: progDur(), m: 0, play: true }];
+    const runs = [];
+    const push = (start, end, m, play) => {
+      if (end - start < 1e-6) return;
+      const last = runs[runs.length - 1];
+      /* Clips whose render times join, such as a split nobody moved, play straight through. */
+      if (last && last.play && play && Math.abs(last.end - start) < 1e-6 && Math.abs(last.m + (last.end - last.start) - m) < 1e-4) { last.end = end; return; }
+      runs.push({ start, end, m, play });
+    };
+    p.clips.forEach((c) => {
+      const len = lenOf(c);
+      const a = clamp(c.mMin - c.m, 0, len);
+      const b = clamp(c.mMax - c.m, 0, len);
+      push(c.start, c.start + a, c.mMin, false);
+      push(c.start + a, c.start + b, c.m + a, true);
+      push(c.start + b, c.end, c.mMax - fr(), false);
+    });
+    return runs;
+  };
+  const E = { runs: [], i: -1, last: 0, reveal: null };
+  const nextPlayable = (i) => E.runs.findIndex((r, j) => j > i && r.play);
+  /* Park the standby player on the first frame of the next stretch that plays. */
+  const prime = (i) => {
+    const sp = spare();
+    const k = nextPlayable(i);
+    sp.pause(); sp.volume = QUIET; sp.rolling = false; sp.startedAt = null;
+    if (k < 0) { sp.primed = -1; return; }
+    if (sp.preload !== 'auto') sp.preload = 'auto';
+    const here = E.runs[i];
+    sp.primed = k;
+    sp.target = E.runs[k].m;
+    /* Start early only into the cut right after this stretch, and never earlier than this stretch began. */
+    sp.lead = k === i + 1 && here ? Math.min(PREROLL, here.end - here.start, sp.target) : 0;
+    setTime(sp, sp.target - sp.lead);
+  };
+  /* Start the standby player just early enough that it runs steadily from its cut frame when the cut comes. */
+  const preroll = (left) => {
+    const sp = spare();
+    if (sp.primed !== E.i + 1 || !sp.lead || sp.seeking || sp.rolling) return;
+    if (left > sp.lead + (startDelay.est + START_MARGIN) * S.rate) return;
+    sp.rolling = true;
+    markStart(sp);
+    sp.playbackRate = S.rate;
+    sp.play().catch(() => { sp.rolling = false; });
+  };
+  /* Learn how long this browser takes to start a video: from the call to play() until the picture runs steadily. */
+  const markStart = (v) => { v.startedAt = v.currentTime; v.calledAt = performance.now(); };
+  const learnStart = (v) => {
+    if (v.calledAt == null || v.paused || v.seeking || v.currentTime - v.startedAt < STEADY) return;
+    const took = (performance.now() - v.calledAt) / 1000 - (v.currentTime - v.startedAt) / S.rate;
+    startDelay.est = clamp(startDelay.seen ? startDelay.est * 0.5 + took * 0.5 : took, 0.02, 0.6);
+    startDelay.seen = true;
+    v.calledAt = null;
+  };
+  /*
+   * Hand over to the standby player. If it arrived late, the old player keeps its last frame on screen and the
+   * new one stays hidden and silent until it reaches the cut, so material the edit removed never shows.
+   */
+  const swapDecks = (r) => {
+    const old = video;
+    video = spare();
+    video.playbackRate = S.rate;
+    old.pause(); old.primed = -1; old.rolling = false;
+    E.reveal = { old, at: r.m - 0.5 / S.fps };
+    revealIfDue();
+  };
+  const revealIfDue = () => {
+    if (!E.reveal || video.currentTime < E.reveal.at) return;
+    const { old } = E.reveal;
+    E.reveal = null;
+    video.volume = 1;
+    video.classList.remove('standby');
+    old.classList.add('standby');
+    old.volume = QUIET;
+  };
+  const dropReveal = () => {
+    if (!E.reveal) return;
+    E.reveal.old.classList.add('standby');
+    E.reveal.old.volume = QUIET;
+    E.reveal = null;
+    video.volume = 1;
+    video.classList.remove('standby');
+  };
+  const startVideo = () => {
+    video.playbackRate = S.rate;
+    if (!video.seeking) markStart(video); else video.calledAt = null;
+    video.play().catch((err) => { if (err && err.name === 'NotAllowedError') { stop(); toast('Click the picture once to allow playback.'); } });
+  };
+  const enterRun = (i, into, now) => {
+    const r = E.runs[i];
+    E.i = i;
+    if (!r) { S.T = Math.max(0, progDur() - fr()); stop(); return; }
+    S.T = r.start + into;
+    showHold(!r.play, false);
+    if (r.play) {
+      const want = r.m + into;
+      const sp = spare();
+      const ready = sp.primed === i && into < fr() && !sp.seeking && sp.readyState >= 2 && (sp.rolling || !sp.lead);
+      if (ready) swapDecks(r);
+      else {
+        dropReveal();
+        /* A paused picture already sits mid-frame on this spot; seeking again would only add a stall. */
+        if (Math.abs(video.currentTime - want) > 0.05) setTime(video, want);
+      }
+      if (video.paused) startVideo();
+    } else {
+      dropReveal();
+      video.pause();
+      /* Park mid-frame: on a frame's exact edge the browser may show the frame before it. */
+      setTime(video, r.m + 0.5 / S.fps);
+      E.last = now;
     }
-    if (p.clip !== S.lastClip || Math.abs(video.currentTime - p.mt) > 0.15) video.currentTime = p.mt;
-    S.lastClip = p.clip;
-    if (video.paused) video.play().catch(() => {});
+    prime(i);
+  };
+  const loopEdited = (now) => {
+    const r = E.runs[E.i];
+    if (!r) { stop(); return false; }
+    if (r.play) {
+      revealIfDue();
+      if (!video.seeking) S.T = clamp(r.start + (video.currentTime - r.m), r.start, r.end);
+      if (S.T >= r.end - cutEarly() || video.ended) { enterRun(E.i + 1, 0, now); return S.playing; }
+    } else {
+      S.T += Math.min(0.1, (now - E.last) / 1000) * S.rate;
+      E.last = now;
+      if (S.T >= r.end) { enterRun(E.i + 1, 0, now); return S.playing; }
+    }
+    preroll(r.end - S.T);
+    decks.forEach(learnStart);
+    return S.playing;
   };
   const loop = (now) => {
     if (!S.playing) return;
     if (native()) {
+      learnStart(video);
       S.T = video.currentTime;
       if (video.ended || S.T >= progDur() - 1e-3) { stop(); return; }
-    } else {
-      S.T += Math.min(0.1, (now - S.last) / 1000) * S.rate;
-      S.last = now;
-      if (S.T >= progDur()) { S.T = Math.max(0, progDur() - fr()); stop(); return; }
-      drive(true);
-    }
+    } else if (!loopEdited(now)) return;
     updatePlayhead(true);
     raf = requestAnimationFrame(loop);
   };
   const play = () => {
     if (S.T >= progDur() - fr() * 1.5) S.T = 0;
     S.playing = true;
-    video.playbackRate = S.rate;
     playIcon();
     if (native()) {
       showHold(false);
-      video.currentTime = S.T;
-      video.play().catch((err) => { if (err && err.name === 'NotAllowedError') { stop(); toast('Click the picture once to allow playback.'); } });
+      /* The paused picture already sits mid-frame here; seeking to the frame's edge would only add a stall. */
+      if (Math.abs(video.currentTime - S.T) > 0.05) setTime(video, S.T);
+      startVideo();
     } else {
-      S.last = performance.now(); S.lastClip = null;
-      drive(true);
+      E.runs = plan();
+      const i = Math.max(0, E.runs.findIndex((r) => S.T >= r.start - 1e-9 && S.T < r.end - 1e-9));
+      enterRun(i, Math.max(0, S.T - (E.runs[i]?.start || 0)), performance.now());
     }
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(loop);
+    if (S.playing) raf = requestAnimationFrame(loop);
   };
   const stop = () => {
     S.playing = false;
     cancelAnimationFrame(raf);
-    video.pause();
+    dropReveal();
+    decks.forEach((v) => v.pause());
     S.T = snapF(Math.floor(S.T * S.fps + 1e-3) / S.fps);
     playIcon();
     seek(S.T);
   };
   const seek = (T) => {
     S.T = clamp(snapF(Math.floor(T * S.fps + 1e-3) / S.fps), 0, Math.max(0, progDur() - fr()));
-    if (native()) { showHold(false); video.currentTime = centre(frameOf(S.T)); } else drive(false);
+    if (native()) { showHold(false); setTime(video, centre(frameOf(S.T))); }
+    else {
+      const p = mapT(S.T);
+      showHold(p.hold || p.none, p.none);
+      if (!p.none) setTime(video, centre(frameOf(p.mt)));
+    }
     updatePlayhead();
   };
   const playIcon = () => {
@@ -787,20 +957,28 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
     $('play').setAttribute('aria-label', S.playing ? 'Pause' : 'Play');
   };
 
+  /* Runs on every frame while playing, so it writes to the page only what changed since the last frame. */
+  const shownText = {};
+  const setText = (id, text) => { if (shownText[id] !== text) { shownText[id] = text; $(id).textContent = text; } };
+  let nowClipKey = null;
   const updatePlayhead = (follow) => {
     const x = S.T * S.pps;
     const line = $('phLine'); const head = $('phHead');
-    if (line) line.style.left = `${HEAD_W + x}px`;
-    if (head) head.style.left = `${x}px`;
-    $('time').textContent = fmt(S.T);
+    if (line) line.style.transform = `translateX(${HEAD_W + x}px)`;
+    if (head) head.style.transform = `translateX(${x}px)`;
+    setText('time', fmt(S.T));
     const f = Math.floor(S.T * S.fps + 1e-3);
     const p = mapT(S.T);
     const rf = frameOf(p.mt);
-    $('frame').textContent = native() || p.none ? `frame ${f}` : `frame ${f} · render ${rf}`;
+    setText('frame', native() || p.none ? `frame ${f}` : `frame ${f} · render ${rf}`);
     const pic = picture();
     const now = pic && pic.clips.find((c) => S.T >= c.start && S.T < c.end);
-    $('nowClip').replaceChildren();
-    if (now) { const b = el('b', null, now.label); $('nowClip').append(`${pic.name}: `, b); }
+    const key = now ? `${pic.name}\u0000${now.label}` : '';
+    if (key !== nowClipKey) {
+      nowClipKey = key;
+      $('nowClip').replaceChildren();
+      if (now) { const b = el('b', null, now.label); $('nowClip').append(`${pic.name}: `, b); }
+    }
     if (follow) {
       const sc = $('tlScroll');
       const vx = HEAD_W + x - sc.scrollLeft;
@@ -878,16 +1056,35 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
     const th = 80; const tw = Math.round(th * S.ar);
     S.thumbStep = step;
     for (let i = 0; i < n; i++) {
+      /* A third decoder working while the video plays steals from it, so the previews wait for a pause. */
+      while (S.playing) await once($('play'), 'click', 400);
       tv.currentTime = Math.min(S.dur - fr() / 2, (i + 0.5) * step);
       await once(tv, 'seeked', 3000);
       const cv = document.createElement('canvas');
       cv.width = tw; cv.height = th;
       try { cv.getContext('2d').drawImage(tv, 0, 0, tw, th); } catch { return; }
       S.thumbs[i] = cv;
-      if (i % 12 === 11) scheduleRender();
+      if (i % 12 === 11) scheduleStrips();
     }
     tv.removeAttribute('src'); tv.load();
-    scheduleRender();
+    scheduleStrips();
+  };
+  /* New previews redraw only the picture strips, never the whole timeline. */
+  let stripsQueued = false;
+  const scheduleStrips = () => {
+    if (stripsQueued) return;
+    stripsQueued = true;
+    requestAnimationFrame(() => {
+      stripsQueued = false;
+      if (drag) return;
+      $('tlContent').querySelectorAll('.clip.k-video').forEach((e) => {
+        const c = clipById(e.dataset.id);
+        if (!c) return;
+        const cv = drawStrip(c, parseFloat(e.style.width), parseFloat(e.style.height));
+        const old = e.querySelector('canvas');
+        if (old) old.replaceWith(cv); else e.prepend(cv);
+      });
+    });
   };
   const PEAK_RATE = 200;
   const loadPeaks = async (url) => {
@@ -1400,7 +1597,11 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
 
   /* ---------- notes ---------- */
   const ordered = () => [...S.notes].sort((a, b) => a.t - b.t || a.createdAt - b.createdAt);
-  const numberOf = (id) => ordered().findIndex((n) => n.id === id) + 1;
+  let numbers = { of: null, map: new Map() };
+  const numberOf = (id) => {
+    if (numbers.of !== S.notes) numbers = { of: S.notes, map: new Map(ordered().map((n, i) => [n.id, i + 1])) };
+    return numbers.map.get(id) || 0;
+  };
   const visible = () => ordered().filter((n) => S.filter === 'all' || n.status !== 'done');
   const authorName = (n) => (S.me && n.author === S.me ? 'You' : S.names[n.author] || (n.author === 'local' ? 'You' : 'Someone'));
   const noteClip = (n) => {
@@ -1469,23 +1670,28 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
     renderPins();
   };
 
+  /* The pins on the picture. Called every frame while playing, so it rebuilds them only when the set changes. */
+  let pinsKey = null;
   const renderPins = () => {
-    const pins = $('pins');
-    pins.replaceChildren();
     const p = mapT(S.T);
     const f = frameOf(p.mt);
     const near = Math.round(S.fps * 0.5);
-    ordered().forEach((n) => {
-      if (n.x == null || p.none || Math.abs(n.frame - f) > near) return;
-      if (S.filter === 'open' && n.status === 'done') return;
-      const b = el('button', `pin${n.status === 'done' ? ' done' : ''}`, String(numberOf(n.id)));
+    const show = p.none ? [] : ordered().map((n, i) => [n, i + 1]).filter(([n]) => n.x != null && Math.abs(n.frame - f) <= near && !(S.filter === 'open' && n.status === 'done'));
+    const draft = S.draft && S.draft.x != null ? S.draft : null;
+    const key = show.map(([n, num]) => `${n.id}:${num}:${n.x}:${n.y}:${n.status}:${n.text}`).join('|') + (draft ? `|draft:${draft.x}:${draft.y}` : '');
+    if (key === pinsKey) return;
+    pinsKey = key;
+    const pins = $('pins');
+    pins.replaceChildren();
+    show.forEach(([n, num]) => {
+      const b = el('button', `pin${n.status === 'done' ? ' done' : ''}`, String(num));
       b.type = 'button'; b.style.left = `${n.x * 100}%`; b.style.top = `${n.y * 100}%`; b.title = n.text;
       b.addEventListener('click', (ev) => { ev.stopPropagation(); S.activeId = n.id; renderNotes(); });
       pins.append(b);
     });
-    if (S.draft && S.draft.x != null) {
+    if (draft) {
       const d = el('span', 'pin draft', '+');
-      d.style.left = `${S.draft.x * 100}%`; d.style.top = `${S.draft.y * 100}%`;
+      d.style.left = `${draft.x * 100}%`; d.style.top = `${draft.y * 100}%`;
       pins.append(d);
     }
   };
@@ -1823,11 +2029,10 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
   $('play').addEventListener('click', () => (S.playing ? stop() : play()));
   $('back').addEventListener('click', () => { if (S.playing) stop(); seek(S.T - fr()); });
   $('fwd').addEventListener('click', () => { if (S.playing) stop(); seek(S.T + fr()); });
-  $('speed').addEventListener('change', (e) => { S.rate = Number(e.target.value); video.playbackRate = S.rate; if (S.playing && !native()) S.last = performance.now(); });
+  $('speed').addEventListener('change', (e) => { S.rate = Number(e.target.value); decks.forEach((v) => { v.playbackRate = S.rate; }); E.last = performance.now(); });
   $('showOpen').addEventListener('click', () => { S.filter = 'open'; $('showOpen').setAttribute('aria-pressed', 'true'); $('showAll').setAttribute('aria-pressed', 'false'); renderNotes(); renderTimeline(); });
   $('showAll').addEventListener('click', () => { S.filter = 'all'; $('showAll').setAttribute('aria-pressed', 'true'); $('showOpen').setAttribute('aria-pressed', 'false'); renderNotes(); renderTimeline(); });
-  video.addEventListener('seeked', () => renderPins());
-  video.addEventListener('ended', () => { if (S.playing && native()) stop(); });
+  decks.forEach((v) => v.addEventListener('ended', () => { if (v === video && S.playing && native()) stop(); }));
 
   document.addEventListener('keydown', (e) => {
     const typing = e.target.closest('textarea, input, select');
@@ -1876,7 +2081,7 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
     $('title').textContent = cfg.title;
     $('meta').textContent = [cfg.size, `${S.fps} fps`, cfg.duration ? `${cfg.duration} s` : '', cfg.bpm ? `${cfg.bpm} BPM` : '', cfg.version].filter(Boolean).join(' · ');
     if (cfg.size) { const [w, h] = String(cfg.size).split(/\D+/).map(Number); if (w && h) { S.ar = w / h; S.vw = w; } }
-    video.src = cfg.video || 'video.mp4';
+    decks.forEach((v) => { v.src = cfg.video || 'video.mp4'; });
     if (cfg.poster) video.poster = cfg.poster;
     if (!cfg.duration || !cfg.size) {
       await once(video, 'loadedmetadata', 10000);
