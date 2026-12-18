@@ -1,376 +1,1470 @@
 <title>Video Review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: an editing room. The video and its timeline on the left, the notes beside them on the right. Stacks on a phone. */
+/*
+ * An editing room in one page. The picture sits top left, the timeline below it, the notes on the right.
+ * Drag the bar between picture and timeline to give either more room. Everything fits the window.
+ * This file is copied into each video's review folder as index.html, so it stays one file on purpose.
+ */
 :root {
   --paper: #FCFAF8; --cream: #F8F5F1; --card: #FFFFFF;
   --head: #252423; --body: #363433; --text: #5F5C59; --mute: #8E8985;
-  --border: #E8E2DC; --rule: #DFD9D3;
+  --border: #E8E2DC; --rule: #DFD9D3; --grid: rgba(37, 36, 35, 0.07);
   --stage: #1B1A19; --on-stage: #FCFAF8;
   --coral: #FB6B4B; --coral-soft: #FFB5A5; --coral-wash: #FFEAE6;
-  --sky: #D1E9FC; --sage: #C7EBC2; --amber: #FFD896; --rose: #FFD2C9; --orchid: #F7D1FB;
+  --sky: #D1E9FC; --sage: #C7EBC2; --amber: #FFD896; --rose: #FFD2C9; --orchid: #F7D1FB; --lilac: #DEDAF8;
+  --wave: rgba(37, 36, 35, 0.5);
   --done: #3E7B36;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Red Hat Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --head-w: 176px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --paper: #161514; --cream: #201E1D; --card: #252322;
   --head: #FCFAF8; --body: #E6E1DC; --text: #B8B2AC; --mute: #8E8985;
-  --border: #353230; --rule: #423E3B;
+  --border: #353230; --rule: #423E3B; --grid: rgba(252, 250, 248, 0.07);
   --stage: #0B0B0A; --on-stage: #FCFAF8;
   --coral: #FF8466; --coral-soft: #8A4334; --coral-wash: #3A2420;
-  --sky: #2A4256; --sage: #2F4A2B; --amber: #574522; --rose: #553029; --orchid: #4E3152;
+  --sky: #2A4256; --sage: #2F4A2B; --amber: #574522; --rose: #553029; --orchid: #4E3152; --lilac: #3A3654;
+  --wave: rgba(252, 250, 248, 0.55);
   --done: #8CCB82;
   color-scheme: dark; } }
 :root[data-theme="dark"] {
   --paper: #161514; --cream: #201E1D; --card: #252322;
   --head: #FCFAF8; --body: #E6E1DC; --text: #B8B2AC; --mute: #8E8985;
-  --border: #353230; --rule: #423E3B;
+  --border: #353230; --rule: #423E3B; --grid: rgba(252, 250, 248, 0.07);
   --stage: #0B0B0A; --on-stage: #FCFAF8;
   --coral: #FF8466; --coral-soft: #8A4334; --coral-wash: #3A2420;
-  --sky: #2A4256; --sage: #2F4A2B; --amber: #574522; --rose: #553029; --orchid: #4E3152;
+  --sky: #2A4256; --sage: #2F4A2B; --amber: #574522; --rose: #553029; --orchid: #4E3152; --lilac: #3A3654;
+  --wave: rgba(252, 250, 248, 0.55);
   --done: #8CCB82;
   color-scheme: dark; }
 
 * { box-sizing: border-box; }
-html, body { min-height: 100%; }
-body { background: var(--paper); color: var(--body); font: 400 14px/1.5 var(--sans); }
-button, select, textarea { font: inherit; color: inherit; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--body); font: 400 14px/1.5 var(--sans); overflow: hidden; }
+body.dragging, body.dragging * { cursor: grabbing !important; user-select: none; }
+body.resizing, body.resizing * { cursor: row-resize !important; user-select: none; }
+button, select, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
 
-.app { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 28px; display: grid; gap: 16px; max-width: 1480px; margin: 0 auto; }
-.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
-.top h1 { margin: 0; font: 600 20px/1.2 var(--sans); color: var(--head); }
-.meta { font: 400 12.5px/1 var(--mono); color: var(--text); letter-spacing: 0.04em; }
-.banner { font-size: 13px; color: var(--text); background: var(--cream); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
-.banner[hidden] { display: none; }
+.app { height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 14px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.top-left { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; min-width: 0; }
+.top h1 { margin: 0; font: 600 18px/1.2 var(--sans); color: var(--head); }
+.meta { font: 400 12px/1.3 var(--mono); color: var(--text); letter-spacing: 0.03em; }
+.top-right { display: flex; align-items: center; gap: 10px; }
+.banner { margin: 0; font-size: 13px; color: var(--text); background: var(--cream); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
-@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
-.main { display: grid; gap: 12px; min-width: 0; }
+.workspace { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; min-height: 0; }
+.edit-col { display: grid; grid-template-rows: 55% 14px minmax(0, 1fr); min-height: 0; min-width: 0; }
 
-/* Stage */
-.stage { position: relative; background: var(--stage); border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-width: 100%; }
-.stage video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
+/* Picture */
+.monitor { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-height: 0; }
+.viewer { position: relative; background: var(--stage); border-radius: 12px; overflow: hidden; min-height: 0; display: grid; place-items: center; }
+.frame-box { position: relative; width: 0; height: 0; }
+.frame-box video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
 .pins { position: absolute; inset: 0; }
-.stage.pinning { cursor: crosshair; }
-.stage.pinning::after { content: "Click the spot this note is about"; position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--coral); color: #1B1A19; font: 500 12.5px/1 var(--sans); padding: 8px 12px; border-radius: 999px; pointer-events: none; }
+.frame-box.pinning { cursor: crosshair; }
+.pin-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--coral); color: #1B1A19; font: 500 12.5px/1 var(--sans); padding: 8px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; z-index: 3; }
 .pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--coral); color: #1B1A19; font: 600 12px/26px var(--mono); text-align: center; box-shadow: 0 0 0 3px rgba(251, 107, 75, 0.35), 0 2px 8px rgba(0, 0, 0, 0.35); border: 0; padding: 0; }
 .pin.draft { background: #FCFAF8; box-shadow: 0 0 0 3px rgba(252, 250, 248, 0.4), 0 2px 8px rgba(0, 0, 0, 0.35); }
 .pin.done { background: var(--sage); color: var(--head); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.hold { position: absolute; inset: 0; display: grid; place-items: center; background: repeating-linear-gradient(135deg, rgba(0,0,0,0.55) 0 10px, rgba(0,0,0,0.35) 10px 20px); color: var(--on-stage); font: 500 13px/1.4 var(--sans); text-align: center; padding: 20px; pointer-events: none; }
+.hold span { background: rgba(0, 0, 0, 0.6); padding: 8px 12px; border-radius: 8px; max-width: 280px; }
+.scale { position: absolute; right: 10px; bottom: 10px; font: 400 11px/1 var(--mono); color: rgba(252, 250, 248, 0.7); background: rgba(0, 0, 0, 0.45); padding: 4px 7px; border-radius: 5px; pointer-events: none; }
 
-/* Transport */
-.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.btn { border: 1px solid var(--rule); background: var(--card); border-radius: 8px; padding: 7px 11px; color: var(--head); display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.btn { border: 1px solid var(--rule); background: var(--card); border-radius: 8px; padding: 6px 11px; color: var(--head); display: inline-flex; align-items: center; gap: 6px; min-height: 32px; white-space: nowrap; }
 .btn:hover { border-color: var(--text); }
-.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:disabled { opacity: 0.4; cursor: default; border-color: var(--rule); }
 .btn.primary { background: var(--head); color: var(--paper); border-color: var(--head); }
 .btn.primary:hover { opacity: 0.88; }
-.btn.icon { width: 34px; justify-content: center; padding: 0; }
-.btn svg { width: 16px; height: 16px; fill: currentColor; }
-.time { font: 500 15px/1 var(--mono); color: var(--head); font-variant-numeric: tabular-nums; min-width: 92px; }
-.frame { font: 400 12.5px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
-.scene-now { font-size: 13px; color: var(--text); }
-.scene-now b { color: var(--head); font-weight: 500; }
+.btn.icon { width: 32px; justify-content: center; padding: 0; }
+.btn svg, .tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.btn svg.solid { fill: currentColor; stroke: none; }
+.time { font: 500 15px/1 var(--mono); color: var(--head); font-variant-numeric: tabular-nums; min-width: 84px; }
+.frame { font: 400 12px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.now-clip { font-size: 12.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.now-clip b { color: var(--head); font-weight: 500; }
 .spacer { flex: 1; }
 select.btn { padding-right: 8px; }
-kbd { font: 400 11px/1 var(--mono); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; color: var(--text); background: var(--cream); }
+kbd { font: 400 10.5px/1 var(--mono); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; color: var(--text); background: var(--cream); }
 .btn.primary kbd { background: transparent; color: inherit; border-color: currentColor; opacity: 0.7; }
 
-/* Timeline */
-.timeline { border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow-x: auto; }
-.tl-inner { position: relative; min-width: 560px; display: grid; grid-template-columns: 84px minmax(0, 1fr); user-select: none; -webkit-user-select: none; }
-.tl-label { font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); padding: 0 10px; display: flex; align-items: center; border-right: 1px solid var(--border); }
-.tl-row { position: relative; height: 34px; border-bottom: 1px solid var(--border); }
-.tl-inner > :nth-last-child(-n+2) { border-bottom: 0; }
-.tl-ruler { height: 26px; }
-.tl-tracks { grid-column: 2; grid-row: 1 / span 4; position: relative; cursor: ew-resize; touch-action: none; }
-.tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border); }
-.tick.bar { border-left-color: var(--rule); }
-.tick-label { position: absolute; top: 7px; margin-left: 5px; font: 400 10.5px/1 var(--mono); color: var(--mute); white-space: nowrap; }
-.band { position: absolute; top: 5px; bottom: 5px; border-radius: 6px; padding: 0 8px; display: flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--head); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.moment { position: absolute; top: 9px; width: 2px; height: 16px; margin-left: -1px; background: var(--text); border-radius: 1px; }
-.moment::after { content: attr(data-label); position: absolute; left: 6px; top: 1px; font: 400 10.5px/1.3 var(--mono); color: var(--text); white-space: nowrap; opacity: 0; transition: opacity 120ms; pointer-events: none; background: var(--card); padding: 0 3px; }
-.moment:hover::after { opacity: 1; }
-.dot { position: absolute; top: 9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--coral); border: 2px solid var(--card); padding: 0; }
-.dot.done { background: var(--sage); }
-.dot:hover { transform: scale(1.15); }
-.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--coral); pointer-events: none; z-index: 2; }
-.playhead::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top-color: var(--coral); }
+/* The bar between picture and timeline */
+.splitter { display: grid; place-items: center; cursor: row-resize; touch-action: none; border-radius: 6px; }
+.splitter::before { content: ""; width: 44px; height: 4px; border-radius: 2px; background: var(--rule); transition: background 120ms, width 120ms; }
+.splitter:hover::before, .splitter:focus-visible::before, body.resizing .splitter::before { background: var(--coral); width: 64px; }
+.splitter:focus-visible { outline: none; }
 
-/* Notes panel */
-.panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); max-height: calc(100vh - 120px); min-height: 360px; min-width: 0; }
-@media (max-width: 1000px) { .panel { max-height: none; } }
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
-.panel-head h2 { margin: 0; font: 600 15px/1 var(--sans); color: var(--head); }
-.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; color: var(--text); }
+/* Timeline */
+.timeline { display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--border); border-radius: 12px; background: var(--card); min-height: 0; overflow: hidden; }
+.tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--cream); }
+.tools { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--card); }
+.tool { border: 0; background: transparent; width: 32px; height: 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--text); padding: 0; }
+.tool + .tool { border-left: 1px solid var(--rule); }
+.tool:hover { color: var(--head); }
+.tool[aria-pressed="true"] { background: var(--head); color: var(--paper); }
+.tool:disabled { opacity: 0.35; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--card); }
+.seg button { border: 0; background: transparent; padding: 5px 10px; font-size: 12.5px; color: var(--text); }
+.seg button + button { border-left: 1px solid var(--rule); }
 .seg button[aria-pressed="true"] { background: var(--head); color: var(--paper); }
-.head-tools { display: flex; align-items: center; gap: 8px; }
-.icon-btn { position: relative; width: 32px; height: 32px; border: 1px solid var(--rule); border-radius: 8px; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
-.icon-btn:hover { color: var(--head); border-color: var(--text); }
-.icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.icon-btn::after { content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 8px); width: max-content; max-width: 220px; background: var(--head); color: var(--paper); font: 400 12px/1.4 var(--sans); padding: 7px 10px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity 120ms; z-index: 5; text-align: left; }
-.icon-btn:hover::after, .icon-btn:focus-visible::after { opacity: 1; }
+.zoom { display: inline-flex; align-items: center; gap: 6px; font: 400 11.5px/1 var(--mono); color: var(--text); }
+.zoom input { width: 110px; accent-color: var(--coral); }
+.save-state { font: 400 11.5px/1 var(--mono); color: var(--mute); }
+.save-state.bad { color: var(--coral); }
+
+.tl-scroll { overflow: auto; position: relative; min-height: 0; overscroll-behavior: contain; }
+.tl-content { position: relative; min-width: 100%; }
+.tl-row { display: flex; border-bottom: 1px solid var(--border); position: relative; }
+.tl-head { position: sticky; left: 0; z-index: 6; width: var(--head-w); flex: none; background: var(--card); border-right: 1px solid var(--border); padding: 4px 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; }
+.tl-head .name { display: flex; align-items: center; gap: 7px; font: 500 12.5px/1.2 var(--sans); color: var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-head .code { font: 500 10.5px/1 var(--mono); padding: 3px 5px; border-radius: 4px; background: var(--k, var(--cream)); color: var(--head); flex: none; }
+.tl-head .sub { font: 400 11px/1.2 var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-lane { position: relative; flex: none; background-repeat: repeat-x; }
+.tl-row.ruler { position: sticky; top: 0; z-index: 8; height: 30px; background: var(--card); }
+.tl-row.ruler .tl-head { z-index: 9; font: 500 10.5px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+.ruler-lane { cursor: ew-resize; touch-action: none; }
+.tick { position: absolute; bottom: 0; height: 8px; border-left: 1px solid var(--rule); pointer-events: none; }
+.tick.major { height: 100%; border-left-color: var(--rule); }
+.tick.frame-tick { height: 4px; border-left-color: var(--border); }
+.tick-label { position: absolute; top: 5px; left: 4px; font: 400 10.5px/1 var(--mono); color: var(--mute); white-space: nowrap; }
+.tick-label b { color: var(--text); font-weight: 500; margin-right: 4px; }
+.marker { position: absolute; bottom: 0; width: 9px; height: 9px; margin-left: -4.5px; background: var(--text); clip-path: polygon(50% 100%, 0 0, 100% 0); }
+.note-dot { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--coral); border: 2px solid var(--card); padding: 0; z-index: 2; }
+.note-dot.done { background: var(--sage); }
+.ph-line { position: absolute; top: 30px; bottom: 0; width: 2px; margin-left: -1px; background: var(--coral); pointer-events: none; z-index: 5; }
+.ph-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--coral); pointer-events: none; z-index: 3; }
+.ph-head::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 7px solid var(--coral); }
+.snap-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--head); pointer-events: none; z-index: 5; }
+.drop-line { position: absolute; width: 3px; margin-left: -1.5px; background: var(--coral); border-radius: 2px; pointer-events: none; z-index: 7; }
+
+.k-video { --k: var(--sky); } .k-overlay { --k: var(--orchid); } .k-voice { --k: var(--sage); }
+.k-sfx { --k: var(--amber); } .k-fx { --k: var(--rose); } .k-music { --k: var(--lilac); }
+.clip { position: absolute; border-radius: 5px; background: var(--k); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); overflow: hidden; cursor: grab; touch-action: none; }
+.clip canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.clip .lbl { position: absolute; left: 6px; top: 3px; right: 6px; font: 500 11px/1.25 var(--sans); color: var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.k-video .lbl { right: auto; max-width: calc(100% - 12px); background: rgba(27, 26, 25, 0.72); color: #FCFAF8; padding: 2px 6px; border-radius: 4px; }
+.clip-tag { position: absolute; font: 500 11px/1.25 var(--sans); color: var(--text); white-space: nowrap; pointer-events: none; }
+.clip-tag.sel { color: var(--head); }
+.clip.sel { box-shadow: 0 0 0 2px var(--head), 0 2px 10px rgba(0, 0, 0, 0.18); z-index: 3; }
+.clip.changed::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--coral); pointer-events: none; }
+.clip.outside { opacity: 0.4; }
+.clip.lifted { opacity: 0.75; z-index: 4; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.clip .h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.clip .h.l { left: 0; } .clip .h.r { right: 0; }
+.clip .h::after { content: ""; position: absolute; top: 25%; bottom: 25%; width: 3px; border-radius: 2px; background: var(--head); opacity: 0; transition: opacity 100ms; }
+.clip .h.l::after { left: 2px; } .clip .h.r::after { right: 2px; }
+.clip:hover .h::after, .clip.sel .h::after { opacity: 0.55; }
+.clip .badge, .clip-tag .badge { position: absolute; right: 4px; bottom: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--coral); color: #1B1A19; font: 600 10px/16px var(--mono); text-align: center; pointer-events: none; z-index: 1; }
+.timeline.razor .clip { cursor: crosshair; }
+.timeline.locked .clip { cursor: pointer; }
+.razor-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid var(--coral); pointer-events: none; z-index: 4; }
+.tip { position: fixed; z-index: 30; background: var(--head); color: var(--paper); font: 500 11.5px/1 var(--mono); padding: 6px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; transform: translate(12px, -130%); }
+
+/* Side panel */
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; }
+.inspector { padding: 14px 16px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; background: var(--cream); }
+.insp-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.insp-kind { display: inline-flex; align-items: center; gap: 7px; font: 500 10.5px/1 var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--text); }
+.insp-kind i { width: 10px; height: 10px; border-radius: 3px; background: var(--k); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.inspector h3 { margin: 0; font: 600 15px/1.25 var(--sans); color: var(--head); overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 12.5px; }
+.facts dt { color: var(--mute); }
+.facts dd { margin: 0; color: var(--head); font-family: var(--mono); font-size: 12px; }
+.insp-note { font-size: 12.5px; color: var(--text); margin: 0; }
+.insp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.insp-actions .btn { min-height: 30px; padding: 5px 9px; font-size: 12.5px; }
+.x-btn { border: 0; background: none; color: var(--mute); width: 26px; height: 26px; border-radius: 6px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.x-btn:hover { color: var(--head); background: var(--card); }
+.x-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; }
+
+.tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 8px; border-bottom: 1px solid var(--border); }
+.tab-list { display: flex; gap: 2px; }
+.tab { border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; font: 500 13.5px/1 var(--sans); color: var(--text); }
+.tab[aria-selected="true"] { color: var(--head); background: var(--cream); }
+.tab .count { font: 500 11px/1 var(--mono); color: var(--mute); margin-left: 4px; }
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .composer { padding: 14px 16px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; background: var(--coral-wash); }
-.composer[hidden] { display: none; }
-.composer-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text); }
-.chip { font: 500 12px/1 var(--mono); background: var(--card); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 9px; color: var(--head); }
-textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; background: var(--card); color: var(--head); line-height: 1.45; }
+.composer-row { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 11.5px/1 var(--mono); background: var(--card); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 9px; color: var(--head); max-width: 100%; }
+.chip i { width: 8px; height: 8px; border-radius: 2px; background: var(--k); flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.chip .x { border: 0; background: none; padding: 0 0 0 2px; color: var(--mute); font: inherit; line-height: 1; }
+.chip .x:hover { color: var(--head); }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; background: var(--card); color: var(--head); line-height: 1.45; }
 .linkish { border: 0; background: none; padding: 0; color: var(--head); text-decoration: underline; text-underline-offset: 2px; font-size: 12.5px; }
-.list { overflow-y: auto; padding: 6px 0; }
-.note { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.list { overflow-y: auto; padding: 4px 0; min-height: 0; }
+.note { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .note:last-child { border-bottom: 0; }
 .note:hover, .note.active { background: var(--cream); }
 .num { width: 24px; height: 24px; border-radius: 50%; background: var(--coral); color: #1B1A19; font: 600 11.5px/24px var(--mono); text-align: center; }
 .note.done .num { background: var(--sage); color: var(--head); }
-.note-top { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 12px; color: var(--text); }
+.note-top { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--text); }
 .note-top .when { font: 500 12px/1 var(--mono); color: var(--head); }
-.note-text { margin: 4px 0 6px; color: var(--head); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-top .chip { padding: 3px 7px; font-size: 11px; }
+.note-text { margin: 5px 0 6px; color: var(--head); white-space: pre-wrap; overflow-wrap: anywhere; }
 .note.done .note-text { color: var(--text); }
 .note-actions { display: flex; gap: 12px; }
-.empty { padding: 28px 18px; color: var(--text); font-size: 13.5px; display: grid; gap: 8px; }
+.empty { padding: 24px 18px; color: var(--text); font-size: 13.5px; display: grid; gap: 8px; }
 .empty b { color: var(--head); font-weight: 600; font-size: 14px; }
-.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--head); color: var(--paper); padding: 9px 14px; border-radius: 8px; font-size: 13px; z-index: 20; }
-.toast[hidden] { display: none; }
+.change-group { padding: 12px 16px 4px; }
+.change-group h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 7px; font: 500 10.5px/1 var(--mono); letter-spacing: 0.07em; text-transform: uppercase; color: var(--text); }
+.change-group h4 i { width: 10px; height: 10px; border-radius: 3px; background: var(--k); }
+.change-group ul { margin: 0; padding: 0 0 0 16px; display: grid; gap: 5px; color: var(--head); font-size: 13px; }
+.change-foot { padding: 12px 16px 16px; display: grid; gap: 10px; border-top: 1px solid var(--border); margin-top: 10px; font-size: 12.5px; color: var(--text); }
+.change-foot .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--head); color: var(--paper); padding: 9px 14px; border-radius: 8px; font-size: 13px; z-index: 40; }
+.keys { position: relative; }
+.keys-card { position: absolute; right: 0; bottom: calc(100% + 8px); width: 300px; background: var(--head); color: var(--paper); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; z-index: 20; display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.keys-card kbd { background: transparent; color: var(--paper); border-color: rgba(252, 250, 248, 0.4); justify-self: start; }
+
+@media (max-width: 960px) {
+  body { overflow: auto; }
+  .app { height: auto; }
+  .workspace { grid-template-columns: 1fr; }
+  .edit-col { grid-template-rows: auto 0 auto !important; }
+  .viewer { height: 62vh; }
+  .splitter { display: none; }
+  .timeline { height: 360px; }
+  .panel { min-height: 420px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <div class="app">
-  <div class="top">
-    <h1 id="title">Video review</h1>
-    <span class="meta" id="meta"></span>
-  </div>
+  <header class="top">
+    <div class="top-left">
+      <h1 id="title">Video review</h1>
+      <span class="meta" id="meta"></span>
+    </div>
+    <div class="top-right">
+      <span class="meta" id="whereSaved"></span>
+      <button class="btn" id="copyAll" title="Copy every note and every timeline change as text, to paste into Claude.">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H4A1.5 1.5 0 0 0 2.5 3.5v6A1.5 1.5 0 0 0 4 11h1.5"/></svg>
+        Copy for Claude
+      </button>
+    </div>
+  </header>
   <p class="banner" id="banner" hidden></p>
 
-  <div class="layout">
-    <div class="main">
-      <div class="stage" id="stage">
-        <video id="video" playsinline preload="auto"></video>
-        <div class="pins" id="pins"></div>
-      </div>
+  <div class="workspace">
+    <div class="edit-col" id="editCol">
+      <section class="monitor" aria-label="Picture">
+        <div class="viewer" id="viewer">
+          <div class="frame-box" id="frameBox">
+            <video id="video" playsinline preload="auto"></video>
+            <div class="pins" id="pins"></div>
+            <div class="hold" id="hold" hidden><span id="holdText">This part is not in the render yet. Claude adds it when it renders your edit.</span></div>
+            <div class="pin-hint" id="pinHint" hidden>Click the spot this note is about</div>
+          </div>
+          <span class="scale" id="scale"></span>
+        </div>
+        <div class="transport">
+          <button class="btn icon" id="play" aria-label="Play"><svg class="solid" viewBox="0 0 16 16"><path id="playIcon" d="M4 2.5v11l9-5.5z"/></svg></button>
+          <button class="btn icon" id="back" aria-label="Back one frame"><svg class="solid" viewBox="0 0 16 16"><path d="M10.5 3 5 8l5.5 5z"/></svg></button>
+          <button class="btn icon" id="fwd" aria-label="Forward one frame"><svg class="solid" viewBox="0 0 16 16"><path d="M5.5 3 11 8l-5.5 5z"/></svg></button>
+          <span class="time" id="time">0:00.00</span>
+          <span class="frame" id="frame">frame 0</span>
+          <span class="now-clip" id="nowClip"></span>
+          <span class="spacer"></span>
+          <select class="btn" id="speed" aria-label="Playback speed">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+          </select>
+          <button class="btn primary" id="addNote">Add note <kbd>N</kbd></button>
+        </div>
+      </section>
 
-      <div class="transport">
-        <button class="btn icon" id="play" aria-label="Play"><svg viewBox="0 0 16 16"><path id="playIcon" d="M4 2.5v11l9-5.5z"/></svg></button>
-        <button class="btn icon" id="back" aria-label="Back one frame"><svg viewBox="0 0 16 16"><path d="M10.5 3 5 8l5.5 5z"/></svg></button>
-        <button class="btn icon" id="fwd" aria-label="Forward one frame"><svg viewBox="0 0 16 16"><path d="M5.5 3 11 8l-5.5 5z"/></svg></button>
-        <span class="time" id="time">0:00.00</span>
-        <span class="frame" id="frame">frame 0</span>
-        <span class="scene-now" id="sceneNow"></span>
-        <span class="spacer"></span>
-        <select class="btn" id="speed" aria-label="Playback speed">
-          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
-        </select>
-        <button class="btn primary" id="addNote">Add note <kbd>N</kbd></button>
-      </div>
+      <div class="splitter" id="splitter" role="separator" aria-orientation="horizontal" aria-label="Resize the picture. Drag, or use the up and down arrow keys. Double-click to reset." tabindex="0" title="Drag to give the picture or the timeline more room. Double-click to reset."></div>
 
-      <div class="timeline">
-        <div class="tl-inner" id="tl">
-          <div class="tl-label tl-ruler">Time</div>
-          <div class="tl-label tl-row">Scenes</div>
-          <div class="tl-label tl-row">Moments</div>
-          <div class="tl-label tl-row">Notes</div>
-          <div class="tl-tracks" id="tracks">
-            <div class="tl-ruler" id="ruler" style="position:relative;border-bottom:1px solid var(--border)"></div>
-            <div class="tl-row" id="rowScenes"></div>
-            <div class="tl-row" id="rowMoments"></div>
-            <div class="tl-row" id="rowNotes" style="border-bottom:0"></div>
-            <div class="playhead" id="playhead"></div>
+      <section class="timeline" id="timeline" aria-label="Timeline">
+        <div class="tl-bar">
+          <div class="tools" role="group" aria-label="Tool">
+            <button class="tool" id="toolSelect" aria-pressed="true" title="Select and move (V)"><svg viewBox="0 0 16 16"><path d="M3.5 2.5 12 8.2l-3.9.7 2.2 4.3-1.6.8-2.2-4.3-3 2.6z"/></svg></button>
+            <button class="tool" id="toolRazor" aria-pressed="false" title="Cut a clip in two where you click (C)"><svg viewBox="0 0 16 16"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><path d="M5.4 10.6 12 2.5M10.6 10.6 4 2.5"/></svg></button>
+          </div>
+          <div class="tools" role="group" aria-label="History">
+            <button class="tool" id="undo" title="Undo (⌘Z)" disabled><svg viewBox="0 0 16 16"><path d="M5.5 4 2.5 7l3 3"/><path d="M2.5 7h7a4 4 0 0 1 0 8H7"/></svg></button>
+            <button class="tool" id="redo" title="Redo (⇧⌘Z)" disabled><svg viewBox="0 0 16 16"><path d="M10.5 4l3 3-3 3"/><path d="M13.5 7h-7a4 4 0 0 0 0 8H9"/></svg></button>
+          </div>
+          <div class="seg" role="group" aria-label="Snapping"><button id="snapBtn" aria-pressed="true" title="Snap to bars, clip edges and the playhead. Hold Shift while dragging to turn it off for one move.">Snap</button></div>
+          <div class="seg" role="group" aria-label="Show">
+            <button id="viewEdited" aria-pressed="true" title="Your edit. The picture re-plays the render in the new order.">Your edit</button>
+            <button id="viewOriginal" aria-pressed="false" title="The video exactly as Claude rendered it.">As rendered</button>
+          </div>
+          <span class="save-state" id="saveState"></span>
+          <span class="spacer"></span>
+          <label class="zoom">Zoom <input type="range" id="zoom" min="0" max="1000" value="0" aria-label="Timeline zoom"></label>
+          <button class="btn" id="fitBtn" title="Fit the whole video in the timeline (\)" style="min-height:30px;padding:4px 9px;font-size:12.5px">Fit</button>
+          <div class="keys">
+            <button class="btn icon" id="keysBtn" aria-label="Keyboard shortcuts" aria-expanded="false" style="min-height:30px;height:30px;width:30px;font:500 13px/1 var(--mono)">?</button>
+            <div class="keys-card" id="keysCard" hidden>
+              <kbd>Space</kbd><span>Play or pause</span>
+              <kbd>← →</kbd><span>One frame. With Shift, one second</span>
+              <kbd>N</kbd><span>Note on the selected clip, or the frame</span>
+              <kbd>V</kbd><span>Select and move tool</span>
+              <kbd>C</kbd><span>Cut tool: click a clip to split it</span>
+              <kbd>S</kbd><span>Split the selected clip at the playhead</span>
+              <kbd>Delete</kbd><span>Remove the selected clip</span>
+              <kbd>⌘Z</kbd><span>Undo. With Shift, redo</span>
+              <kbd>+ −</kbd><span>Zoom the timeline. <kbd>\</kbd> fits it</span>
+              <kbd>Shift</kbd><span>While dragging: no snapping</span>
+            </div>
           </div>
         </div>
-      </div>
-      <p class="meta">Space plays. Arrow keys step one frame, with Shift one second. N adds a note at the current frame.</p>
+        <div class="tl-scroll" id="tlScroll">
+          <div class="tl-content" id="tlContent"></div>
+        </div>
+      </section>
     </div>
 
-    <aside class="panel" aria-label="Notes">
-      <div class="panel-head">
-        <h2 id="noteCount">Notes</h2>
-        <div class="head-tools">
-          <div class="seg" role="group" aria-label="Show">
-            <button id="showOpen" aria-pressed="true">Open</button>
-            <button id="showAll" aria-pressed="false">All</button>
-          </div>
-          <button type="button" class="icon-btn" id="copyNotes" aria-label="Copy notes" data-tip="Copy every note as text, with its time and frame, to paste into Claude."><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H4A1.5 1.5 0 0 0 2.5 3.5v6A1.5 1.5 0 0 0 4 11h1.5"/></svg></button>
+    <aside class="panel" aria-label="Notes and changes">
+      <div class="inspector" id="inspector" hidden></div>
+      <div class="tabs">
+        <div class="tab-list" role="tablist">
+          <button class="tab" role="tab" id="tabNotes" aria-selected="true">Notes<span class="count" id="noteCount"></span></button>
+          <button class="tab" role="tab" id="tabChanges" aria-selected="false">Changes<span class="count" id="changeCount"></span></button>
+        </div>
+        <div class="seg" role="group" aria-label="Show notes" id="noteFilter">
+          <button id="showOpen" aria-pressed="true">Open</button>
+          <button id="showAll" aria-pressed="false">All</button>
         </div>
       </div>
-      <form class="composer" id="composer" hidden>
-        <div class="composer-row">
-          <span class="chip" id="draftWhen">0:00.00</span>
-          <span id="draftPinText">No spot pinned.</span>
-          <button type="button" class="linkish" id="pinBtn">Pin a spot</button>
-        </div>
-        <label for="draftText" class="meta" style="letter-spacing:0">What should change here?</label>
-        <textarea id="draftText" placeholder="The headline leaves too early. Hold it half a second longer."></textarea>
-        <div class="composer-row">
-          <button type="submit" class="btn primary" id="saveNote">Save note</button>
-          <button type="button" class="btn" id="cancelNote">Cancel</button>
-        </div>
-      </form>
-      <div class="list" id="list"></div>
+      <div class="pane" id="paneNotes">
+        <form class="composer" id="composer" hidden>
+          <div class="composer-row">
+            <span class="chip" id="draftWhen">0:00.00</span>
+            <span id="draftTarget"></span>
+          </div>
+          <div class="composer-row">
+            <span id="draftPinText">No spot pinned.</span>
+            <button type="button" class="linkish" id="pinBtn">Pin a spot on the picture</button>
+          </div>
+          <label for="draftText" class="meta" style="letter-spacing:0">What should change here?</label>
+          <textarea id="draftText" placeholder="Too loud for how small this moment is. Bring it down a little."></textarea>
+          <div class="composer-row">
+            <button type="submit" class="btn primary" id="saveNote">Save note</button>
+            <button type="button" class="btn" id="cancelNote">Cancel</button>
+          </div>
+        </form>
+        <div class="list" id="list"></div>
+      </div>
+      <div class="pane" id="paneChanges" hidden>
+        <div></div>
+        <div class="list" id="changes"></div>
+      </div>
     </aside>
   </div>
 </div>
+<div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 (() => {
+  'use strict';
   const $ = (id) => document.getElementById(id);
   const video = $('video');
-  const state = {
-    cfg: null, notes: [], filter: 'open', draft: null, pinning: false,
-    store: null, mode: 'browser', me: null, names: {}, activeId: null,
-  };
+  const KINDS = ['video', 'overlay', 'voice', 'sfx', 'fx', 'music'];
+  const KIND_NAME = { video: 'Picture', overlay: 'Overlay', voice: 'Voice', sfx: 'Sound effect', fx: 'Transition sound', music: 'Music' };
+  const LANE_H = { video: 62, overlay: 28, voice: 46, music: 46, sfx: 26, fx: 26 };
+  const HEAD_W = 176;
+  const SNAP_PX = 8;
+  const MIN_PPS = 4;
+  const MAX_PPS = 600;
+  const MIN_MONITOR = 140;
+  const MIN_TIMELINE = 150;
+  const SPLITTER = 14;
+  const LAYOUT_KEY = 'video-review-layout';
   const LOCAL_KEY = 'video-review-notes';
+  const EDITS_KEY = 'video-review-edits';
 
-  /* ---------- time helpers ---------- */
-  const fps = () => state.cfg?.fps || 30;
-  const duration = () => state.cfg?.duration || video.duration || 1;
-  const frameAt = (t) => Math.min(Math.floor(t * fps() + 1e-3), Math.round(duration() * fps()) - 1);
-  const timeOfFrame = (f) => (f + 0.5) / fps();
+  const S = {
+    cfg: null, fps: 30, dur: 1, ar: 16 / 9, vw: 1920,
+    base: [], tracks: [], undo: [], redo: [], edited: false,
+    view: 'edited', sel: null, tool: 'select', snap: true, pps: 60, fit: true,
+    T: 0, playing: false, rate: 1, last: 0, lastClip: null,
+    thumbs: [], thumbStep: 1, peaks: {},
+    notes: [], filter: 'open', draft: null, pinning: false, activeId: null,
+    store: null, mode: 'browser', me: null, names: {}, readOnly: false, isOwner: false,
+    tab: 'notes', saveTimer: 0, monH: null,
+  };
+
+  /* ---------- small helpers ---------- */
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  const fr = () => 1 / S.fps;
+  const snapF = (t) => Math.round(t * S.fps) / S.fps;
+  const frameOf = (t) => clamp(Math.floor(t * S.fps + 1e-3), 0, Math.max(0, Math.round(S.dur * S.fps) - 1));
+  const centre = (f) => (f + 0.5) / S.fps;
   const fmt = (t) => {
-    const m = Math.floor(t / 60), s = t - m * 60;
-    return `${m}:${s.toFixed(2).padStart(5, '0')}`;
+    const neg = t < 0; const a = Math.abs(t);
+    const m = Math.floor(a / 60); const s = a - m * 60;
+    return `${neg ? '−' : ''}${m}:${s.toFixed(2).padStart(5, '0')}`;
   };
-  const pct = (t) => `${(t / duration()) * 100}%`;
-  const sceneAt = (t) => (state.cfg?.scenes || []).find((s) => t >= s.start && t < s.end);
-  const seekFrame = (f) => {
-    const max = Math.round(duration() * fps()) - 1;
-    video.currentTime = timeOfFrame(Math.max(0, Math.min(max, f)));
+  const fmtD = (d) => `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)} s`;
+  const secs = (d) => `${d.toFixed(2)} s`;
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
   };
-
-  /* ---------- toast ---------- */
+  const once = (target, name, ms = 4000) => new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); target.removeEventListener(name, done); resolve(); };
+    const timer = setTimeout(done, ms);
+    target.addEventListener(name, done);
+  });
   let toastTimer;
   const toast = (msg) => {
-    const el = $('toast');
-    el.textContent = msg; el.hidden = false;
+    const t = $('toast');
+    t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+  };
+  const showBanner = (msg) => { $('banner').textContent = msg; $('banner').hidden = false; };
+
+  /* ---------- tracks: read review.json into clips ---------- */
+  /*
+   * Each clip keeps two clocks. start/end place it on the timeline. m is the render time of its first
+   * frame, so the page can find its picture and sound inside video.mp4 wherever the clip now sits.
+   * mMin and mMax mark what the render holds for it; anything outside needs Claude to render.
+   */
+  const legacyTracks = (cfg) => {
+    const end = cfg.duration || 0;
+    const scenes = (cfg.scenes && cfg.scenes.length) ? cfg.scenes : [{ name: 'Video', start: 0, end }];
+    return [
+      { id: 'v1', name: 'Picture', kind: 'video', sequence: true,
+        clips: scenes.map((s, i) => ({ id: `scene-${i + 1}`, label: s.name, start: s.start, end: s.end })) },
+      { id: 'a1', name: 'Sound', kind: 'music', audio: cfg.video || 'video.mp4',
+        clips: scenes.map((s, i) => ({ id: `sound-${i + 1}`, label: s.name, start: s.start, end: s.end, link: `scene-${i + 1}` })) },
+    ];
   };
 
-  /* ---------- timeline ---------- */
-  const SCENE_COLORS = ['--sky', '--rose', '--sage', '--amber', '--orchid'];
-  const drawTimeline = () => {
-    const cfg = state.cfg;
-    const ruler = $('ruler'), scenes = $('rowScenes'), moments = $('rowMoments');
-    ruler.replaceChildren(); scenes.replaceChildren(); moments.replaceChildren();
-    const bar = cfg.bpm ? (60 / cfg.bpm) * 4 : 1;
-    for (let t = 0, i = 1; t < duration() - 1e-6; t += bar, i++) {
-      const tick = document.createElement('div');
-      tick.className = 'tick bar'; tick.style.left = pct(t);
-      const label = document.createElement('span');
-      label.className = 'tick-label';
-      label.textContent = cfg.bpm ? `bar ${i} · ${fmt(t).replace(/\.00$/, '')}` : fmt(t);
-      tick.append(label); ruler.append(tick);
+  const readClip = (c, trackId, ci, ids) => {
+    let id = String(c.id || `${trackId}-${ci + 1}`);
+    while (ids.has(id)) id += '_';
+    ids.add(id);
+    const start = snapF(Math.max(0, Number(c.start) || 0));
+    const end = Math.max(start + fr(), snapF(Number(c.end) || 0));
+    return {
+      id, label: String(c.label ?? c.name ?? id), info: c.info ? String(c.info) : '',
+      start, end, m: start, mMin: start, mMax: end,
+      in: isNum(c.in) ? c.in : null, out: isNum(c.out) ? c.out : null,
+      srcLen: isNum(c.sourceLength) ? c.sourceLength : null, source: c.source ? String(c.source) : '',
+      link: c.link ? String(c.link) : null, mode: null, off: 0, track: trackId,
+    };
+  };
+
+  const readTracks = (cfg) => {
+    const src = Array.isArray(cfg.tracks) && cfg.tracks.length ? cfg.tracks : legacyTracks(cfg);
+    const ids = new Set();
+    const tracks = src.map((tr, ti) => {
+      const id = String(tr.id || `t${ti + 1}`);
+      const kind = KINDS.includes(tr.kind) ? tr.kind : 'sfx';
+      const clips = (tr.clips || []).map((c, ci) => readClip(c, id, ci, ids));
+      if (!tr.sequence) clips.sort((a, b) => a.start - b.start);
+      return { id, name: String(tr.name || KIND_NAME[kind]), kind, sequence: !!tr.sequence, audio: tr.audio ? String(tr.audio) : null, clips };
+    });
+    const byId = new Map(tracks.flatMap((t) => t.clips.map((c) => [c.id, c])));
+    tracks.forEach((t) => t.clips.forEach((c) => {
+      const lead = c.link && byId.get(c.link);
+      if (!lead || lead.link || lead === c) { c.link = null; return; }
+      c.mode = Math.abs(c.start - lead.start) < 1e-6 && Math.abs(c.end - lead.end) < 1e-6 ? 'mirror' : 'anchor';
+      c.off = c.start - lead.start;
+    }));
+    const visual = tracks.filter((t) => t.kind === 'video' || t.kind === 'overlay');
+    let a = 0;
+    tracks.forEach((t) => {
+      t.code = (t.kind === 'video' || t.kind === 'overlay') ? `V${visual.length - visual.indexOf(t)}` : `A${++a}`;
+    });
+    return tracks;
+  };
+
+  const clone = (tracks) => tracks.map((t) => ({ ...t, clips: t.clips.map((c) => ({ ...c })) }));
+
+  /* Close the gaps on sequence tracks and move every linked clip with the clip it follows. */
+  const layout = (tracks) => {
+    tracks.forEach((t) => {
+      if (!t.sequence) return;
+      let at = 0;
+      t.clips.forEach((c) => { const len = c.end - c.start; c.start = snapF(at); c.end = snapF(at + len); at = c.end; });
+    });
+    const byId = new Map(tracks.flatMap((t) => t.clips.map((c) => [c.id, c])));
+    tracks.forEach((t) => {
+      t.clips = t.clips.filter((c) => !c.link || byId.has(c.link));
+      t.clips.forEach((c) => {
+        if (!c.link) return;
+        const lead = byId.get(c.link);
+        if (c.mode === 'mirror') {
+          c.start = lead.start; c.end = lead.end; c.m = lead.m; c.in = lead.in; c.out = lead.out;
+        } else {
+          const len = c.end - c.start;
+          c.start = snapF(lead.start + c.off); c.end = snapF(c.start + len);
+          c.outside = c.end <= lead.start + 1e-6 || c.start >= lead.end - 1e-6;
+        }
+      });
+      if (!t.sequence) t.clips.sort((x, y) => x.start - y.start || (x.id < y.id ? -1 : 1));
+    });
+    return tracks;
+  };
+
+  const shown = () => (S.view === 'original' ? S.base : S.tracks);
+  const findClip = (tracks, id) => {
+    for (const t of tracks) {
+      const i = t.clips.findIndex((c) => c.id === id);
+      if (i >= 0) return { t, c: t.clips[i], i };
     }
-    (cfg.scenes || []).forEach((s, i) => {
-      const b = document.createElement('div');
-      b.className = 'band';
-      b.style.left = `calc(${pct(s.start)} + 2px)`;
-      b.style.width = `calc(${pct(s.end - s.start)} - 4px)`;
-      b.style.background = `var(${SCENE_COLORS[i % SCENE_COLORS.length]})`;
-      b.textContent = s.name; b.title = `${s.name}: ${fmt(s.start)} to ${fmt(s.end)}`;
-      scenes.append(b);
+    return null;
+  };
+  const clipById = (id) => findClip(shown(), id)?.c || null;
+  const trackOf = (id) => findClip(shown(), id)?.t || null;
+  const picture = (tracks = shown()) => tracks.find((t) => t.kind === 'video' && t.sequence) || null;
+  const lenOf = (c) => c.end - c.start;
+  const maxEnd = (tracks = shown()) => Math.max(fr(), ...tracks.flatMap((t) => t.clips.map((c) => c.end)));
+  const progDur = () => {
+    if (S.view === 'original' || !S.edited) return S.dur;
+    const p = picture();
+    return p && p.clips.length ? p.clips[p.clips.length - 1].end : maxEnd();
+  };
+  const canEdit = () => !S.readOnly && S.view === 'edited';
+  const sameTracks = (a, b) => JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+  const r4 = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
+  const strip = (tracks) => tracks.map((t) => ({ id: t.id, clips: t.clips.map((c) => [c.id, r4(c.start), r4(c.end), r4(c.m), r4(c.in), r4(c.out), c.link, r4(c.off)]) }));
+
+  /* ---------- edits: each returns a new set of tracks, never changes the old one ---------- */
+  let splitCount = 0;
+  const newId = (base) => { let id; do { id = `${base.split('~')[0]}~${++splitCount}`; } while (findClip(S.tracks, id)); return id; };
+
+  const commit = (mutate) => {
+    if (!canEdit()) return;
+    const next = clone(S.tracks);
+    if (mutate(next) === false) return;
+    layout(next);
+    if (sameTracks(next, S.tracks)) return;
+    S.undo.push(S.tracks); if (S.undo.length > 200) S.undo.shift();
+    S.redo = [];
+    applyTracks(next);
+  };
+  const applyTracks = (next) => {
+    if (S.playing) stop();
+    S.tracks = next;
+    S.edited = !sameTracks(S.tracks, S.base);
+    if (S.sel && !findClip(S.tracks, S.sel)) S.sel = null;
+    S.T = clamp(S.T, 0, Math.max(0, progDur() - fr()));
+    renderAll();
+    seek(S.T);
+    scheduleSave();
+  };
+  const undo = () => { if (!S.undo.length || !canEdit()) return; S.redo.push(S.tracks); applyTracks(S.undo.pop()); toast('Undone'); };
+  const redo = () => { if (!S.redo.length || !canEdit()) return; S.undo.push(S.tracks); applyTracks(S.redo.pop()); toast('Redone'); };
+
+  const leaderId = (tracks, id) => { const f = findClip(tracks, id); return f && f.c.link && f.c.mode === 'mirror' ? f.c.link : id; };
+  const followersOf = (tracks, id) => tracks.flatMap((t) => t.clips.filter((c) => c.link === id));
+
+  const opMove = (id, start) => commit((next) => {
+    const { c } = findClip(next, id);
+    const s = Math.max(0, snapF(start));
+    const len = lenOf(c);
+    if (c.link) c.off = s - findClip(next, c.link).c.start;
+    c.start = s; c.end = snapF(s + len);
+  });
+  const opReorder = (id, index) => commit((next) => {
+    const { t, i } = findClip(next, id);
+    const [c] = t.clips.splice(i, 1);
+    t.clips.splice(clamp(index, 0, t.clips.length), 0, c);
+  });
+  /* Trim the head: the clip keeps its content in place, so later picture stays put on screen. */
+  const opTrimHead = (id, start) => commit((next) => {
+    const { t, c } = findClip(next, id);
+    const d = snapF(start) - c.start;
+    if (Math.abs(d) < 1e-9) return false;
+    c.m += d;
+    if (c.in != null) c.in += d;
+    if (t.sequence) c.end -= d; else c.start += d;
+    if (c.link && c.mode === 'anchor') c.off += d;
+    followersOf(next, c.id).forEach((f) => { if (f.mode === 'anchor') f.off -= d; });
+  });
+  const opTrimTail = (id, end) => commit((next) => {
+    const { c } = findClip(next, id);
+    const e = snapF(end);
+    if (c.out != null) c.out += e - c.end;
+    c.end = e;
+  });
+  const opSplit = (id0, at0) => commit((next) => {
+    const id = leaderId(next, id0);
+    const { t, c, i } = findClip(next, id);
+    const at = snapF(at0);
+    if (at < c.start + fr() - 1e-9 || at > c.end - fr() + 1e-9) return false;
+    const k = at - c.start;
+    const right = { ...c, id: newId(c.id), start: at, m: c.m + k, in: c.in != null ? c.in + k : null, from: c.from || c.id, splitAt: c.m + k };
+    if (c.link && c.mode === 'anchor') right.off = c.off + k;
+    c.end = at;
+    if (c.out != null) c.out = c.in + k;
+    t.clips.splice(i + 1, 0, right);
+    if (t.sequence) right.start = at;
+    next.forEach((tt) => {
+      const extra = [];
+      tt.clips.forEach((f) => {
+        if (f.link !== c.id) return;
+        if (f.mode === 'mirror') extra.push({ ...f, id: newId(f.id), link: right.id, from: f.from || f.id });
+        else if (f.start >= at) { f.link = right.id; f.off = f.start - at; }
+      });
+      tt.clips.push(...extra);
     });
-    (cfg.moments || []).forEach((m) => {
-      const k = document.createElement('div');
-      k.className = 'moment'; k.style.left = pct(m.t);
-      k.dataset.label = `${m.label} · ${fmt(m.t)}`; k.title = k.dataset.label;
-      moments.append(k);
-    });
+    S.sel = id0 === id ? c.id : S.sel;
+  });
+  const opRemove = (id0) => commit((next) => {
+    const id = leaderId(next, id0);
+    const drop = new Set([id, ...followersOf(next, id).map((f) => f.id)]);
+    next.forEach((t) => { t.clips = t.clips.filter((c) => !drop.has(c.id)); });
+    S.sel = null;
+  });
+  const splitAtPlayhead = () => {
+    const sel = S.sel && clipById(S.sel);
+    const target = sel && S.T > sel.start && S.T < sel.end ? sel
+      : (picture()?.clips || []).find((c) => S.T > c.start && S.T < c.end);
+    if (!target) { toast('Put the playhead inside a clip first.'); return; }
+    opSplit(target.id, S.T);
   };
 
-  const scrub = (e) => {
-    const r = $('tracks').getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    seekFrame(frameAt(x * duration()));
+  /* ---------- the edit list Claude reads ---------- */
+  const changeGroups = () => {
+    if (!S.edited) return [];
+    const groups = [];
+    S.base.forEach((bt) => {
+      const ct = S.tracks.find((t) => t.id === bt.id) || { clips: [] };
+      const lines = [];
+      const pieces = (id) => ct.clips.filter((c) => c.id === id || c.from === id);
+      bt.clips.forEach((b) => {
+        if (b.link && b.mode === 'mirror') return;
+        const ps = pieces(b.id);
+        if (!ps.length) { lines.push(`${b.label}: removed (was ${fmt(b.start)} to ${fmt(b.end)} in the render)`); return; }
+        const needsRender = ps.some((p) => p.m < p.mMin - TOL || p.m + lenOf(p) > p.mMax + TOL);
+        const tail = needsRender ? ' This needs new material, so it needs a render.' : '';
+        if (ps.length > 1) {
+          const kept = ps.map((p) => `${fmt(p.m)} to ${fmt(p.m + lenOf(p))}`).join(', ');
+          lines.push(`${b.label}: cut into ${ps.length} parts, keeping render ${kept}.${tail}`);
+          return;
+        }
+        const p = ps[0];
+        const head = p.m - b.m;
+        const end = (p.m + lenOf(p)) - (b.m + lenOf(b));
+        const parts = [];
+        if (Math.abs(head) > TOL) parts.push(head > 0 ? `${secs(head)} cut from the start` : `${secs(-head)} added at the start`);
+        if (Math.abs(end) > TOL) parts.push(end < 0 ? `${secs(-end)} cut from the end` : `${secs(end)} added at the end`);
+        const moved = ownMove(p, b, bt);
+        if (Math.abs(moved) > TOL) {
+          const lead = p.link ? findClip(S.tracks, p.link)?.c : null;
+          parts.push(lead ? `moved ${fmtD(moved)} against ${lead.label}, so it plays at render ${fmt(relPos(S.tracks, p))} (was ${fmt(relPos(S.base, b))}), and at ${fmt(p.start)} in your edit`
+            : `moved ${fmtD(moved)}, now starts at ${fmt(p.start)}`);
+        }
+        if (!parts.length) return;
+        const src = p.in != null && p.out != null ? ` Source ${p.in.toFixed(2)} to ${p.out.toFixed(2)} s.` : '';
+        lines.push(`${b.label}: ${parts.join(', ')}.${src}${tail}`);
+      });
+      if (bt.sequence) {
+        const was = bt.clips.map((c) => c.id);
+        const now = [...new Set(ct.clips.map((c) => c.from || c.id))].filter((id) => was.includes(id));
+        const wasKept = was.filter((id) => now.includes(id));
+        if (now.join() !== wasKept.join()) {
+          const name = (id) => bt.clips.find((c) => c.id === id).label;
+          lines.push(`New order: ${now.map(name).join(', ')}.`);
+        }
+        const before = bt.clips.length ? bt.clips[bt.clips.length - 1].end : 0;
+        const after = ct.clips.length ? ct.clips[ct.clips.length - 1].end : 0;
+        if (Math.abs(before - after) > TOL) lines.push(`Length now ${secs(after)} (was ${secs(before)}).`);
+      }
+      if (lines.length) groups.push({ track: bt, lines });
+    });
+    return groups;
   };
-  $('tracks').addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.dot')) return;
-    video.pause(); scrub(e);
-    $('tracks').setPointerCapture(e.pointerId);
-    const move = (ev) => scrub(ev);
-    const up = () => { $('tracks').removeEventListener('pointermove', move); $('tracks').removeEventListener('pointerup', up); };
-    $('tracks').addEventListener('pointermove', move);
-    $('tracks').addEventListener('pointerup', up);
+  const changesAsText = () => {
+    const groups = changeGroups();
+    if (!groups.length) return '';
+    const cfg = S.cfg || {};
+    const head = `Timeline edits: ${cfg.title || 'video'}${cfg.version ? `, ${cfg.version}` : ''}. Times marked "render" are in video.mp4 as it is now.`;
+    const body = groups.map((g) => [`${g.track.code} ${g.track.name}`, ...g.lines.map((l) => `- ${l}`)].join('\n'));
+    return [head, ...body].join('\n');
+  };
+
+  /* ---------- the picture follows the edit: which render time to show for a timeline time ---------- */
+  const mapT = (T) => {
+    if (S.view === 'original' || !S.edited) return { mt: T, clip: null, hold: false, none: false };
+    const p = picture();
+    if (!p) return { mt: T, clip: null, hold: false, none: false };
+    const c = p.clips.find((k) => T >= k.start - 1e-9 && T < k.end - 1e-9);
+    if (!c) return { mt: 0, clip: null, hold: false, none: true };
+    const mt = c.m + (T - c.start);
+    if (mt < c.mMin - 1e-6 || mt >= c.mMax - 1e-6) return { mt: clamp(mt, c.mMin, c.mMax - fr()), clip: c.id, hold: true, none: false };
+    return { mt, clip: c.id, hold: false, none: false };
+  };
+  const toProgram = (mt) => {
+    if (S.view === 'original' || !S.edited) return mt;
+    const p = picture();
+    if (!p) return mt;
+    const h = fr() / 2;
+    const c = p.clips.find((k) => mt >= k.m - h && mt < k.m + lenOf(k) - h && mt >= k.mMin - h && mt < k.mMax - h);
+    return c ? c.start + (mt - c.m) : null;
+  };
+
+  /* ---------- playback ---------- */
+  let raf = 0;
+  const native = () => S.view === 'original' || !S.edited;
+  const showHold = (on, none) => {
+    $('hold').hidden = !on;
+    if (on) $('holdText').textContent = none ? 'No picture here in your edit.' : 'This part is not in the render yet. Claude adds it when it renders your edit.';
+  };
+  const drive = (playing) => {
+    const p = mapT(S.T);
+    showHold(p.hold || p.none, p.none);
+    if (p.none) { if (!video.paused) video.pause(); return; }
+    if (!playing) { video.currentTime = p.hold ? p.mt : centre(frameOf(p.mt)); return; }
+    if (p.hold) {
+      if (!video.paused) video.pause();
+      if (Math.abs(video.currentTime - p.mt) > 0.02) video.currentTime = p.mt;
+      S.lastClip = null;
+      return;
+    }
+    if (p.clip !== S.lastClip || Math.abs(video.currentTime - p.mt) > 0.15) video.currentTime = p.mt;
+    S.lastClip = p.clip;
+    if (video.paused) video.play().catch(() => {});
+  };
+  const loop = (now) => {
+    if (!S.playing) return;
+    if (native()) {
+      S.T = video.currentTime;
+      if (video.ended || S.T >= progDur() - 1e-3) { stop(); return; }
+    } else {
+      S.T += Math.min(0.1, (now - S.last) / 1000) * S.rate;
+      S.last = now;
+      if (S.T >= progDur()) { S.T = Math.max(0, progDur() - fr()); stop(); return; }
+      drive(true);
+    }
+    updatePlayhead(true);
+    raf = requestAnimationFrame(loop);
+  };
+  const play = () => {
+    if (S.T >= progDur() - fr() * 1.5) S.T = 0;
+    S.playing = true;
+    video.playbackRate = S.rate;
+    playIcon();
+    if (native()) {
+      showHold(false);
+      video.currentTime = S.T;
+      video.play().catch((err) => { if (err && err.name === 'NotAllowedError') { stop(); toast('Click the picture once to allow playback.'); } });
+    } else {
+      S.last = performance.now(); S.lastClip = null;
+      drive(true);
+    }
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(loop);
+  };
+  const stop = () => {
+    S.playing = false;
+    cancelAnimationFrame(raf);
+    video.pause();
+    S.T = snapF(Math.floor(S.T * S.fps + 1e-3) / S.fps);
+    playIcon();
+    seek(S.T);
+  };
+  const seek = (T) => {
+    S.T = clamp(snapF(Math.floor(T * S.fps + 1e-3) / S.fps), 0, Math.max(0, progDur() - fr()));
+    if (native()) { showHold(false); video.currentTime = centre(frameOf(S.T)); } else drive(false);
+    updatePlayhead();
+  };
+  const playIcon = () => {
+    $('playIcon').setAttribute('d', S.playing ? 'M4 2.5h3v11H4zM9 2.5h3v11H9z' : 'M4 2.5v11l9-5.5z');
+    $('play').setAttribute('aria-label', S.playing ? 'Pause' : 'Play');
+  };
+
+  const updatePlayhead = (follow) => {
+    const x = S.T * S.pps;
+    const line = $('phLine'); const head = $('phHead');
+    if (line) line.style.left = `${HEAD_W + x}px`;
+    if (head) head.style.left = `${x}px`;
+    $('time').textContent = fmt(S.T);
+    const f = Math.floor(S.T * S.fps + 1e-3);
+    const p = mapT(S.T);
+    const rf = frameOf(p.mt);
+    $('frame').textContent = native() || p.none ? `frame ${f}` : `frame ${f} · render ${rf}`;
+    const pic = picture();
+    const now = pic && pic.clips.find((c) => S.T >= c.start && S.T < c.end);
+    $('nowClip').replaceChildren();
+    if (now) { const b = el('b', null, now.label); $('nowClip').append(`${pic.name}: `, b); }
+    if (follow) {
+      const sc = $('tlScroll');
+      const vx = HEAD_W + x - sc.scrollLeft;
+      if (vx > sc.clientWidth - 40 || vx < HEAD_W) sc.scrollLeft = Math.max(0, HEAD_W + x - HEAD_W - 60);
+    }
+    renderPins();
+  };
+
+  /* ---------- picture size ---------- */
+  const fitFrame = () => {
+    const r = $('viewer').getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    let w = r.width - 16; let h = w / S.ar;
+    if (h > r.height - 16) { h = r.height - 16; w = h * S.ar; }
+    $('frameBox').style.width = `${Math.max(0, w)}px`;
+    $('frameBox').style.height = `${Math.max(0, h)}px`;
+    $('scale').textContent = `${Math.round((w / S.vw) * 100)}%`;
+  };
+  const timelineNeed = () => {
+    const rows = shown().reduce((sum, t) => sum + rowHeight(t), 0);
+    return 46 + 30 + rows + 18;
+  };
+  const setMonitor = (px, keep = true) => {
+    const col = $('editCol').getBoundingClientRect().height;
+    if (!col) return;
+    const v = clamp(px, MIN_MONITOR, Math.max(MIN_MONITOR, col - SPLITTER - MIN_TIMELINE));
+    S.monH = v;
+    $('editCol').style.gridTemplateRows = `${v}px ${SPLITTER}px minmax(0, 1fr)`;
+    $('splitter').setAttribute('aria-valuenow', String(Math.round(v)));
+    if (keep) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ monH: v })); } catch { /* fine */ } }
+  };
+  const defaultMonitor = () => {
+    const col = $('editCol').getBoundingClientRect().height;
+    setMonitor(col - SPLITTER - clamp(timelineNeed(), MIN_TIMELINE, col * 0.52), false);
+    try { localStorage.removeItem(LAYOUT_KEY); } catch { /* fine */ }
+  };
+  const restoreMonitor = () => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'); } catch { saved = null; }
+    if (saved && isNum(saved.monH)) setMonitor(saved.monH, false); else defaultMonitor();
+  };
+  (() => {
+    const sp = $('splitter');
+    sp.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const y0 = e.clientY; const h0 = S.monH || $('viewer').parentElement.getBoundingClientRect().height;
+      sp.setPointerCapture(e.pointerId);
+      document.body.classList.add('resizing');
+      const move = (ev) => setMonitor(h0 + ev.clientY - y0);
+      const up = () => { document.body.classList.remove('resizing'); sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); };
+      sp.addEventListener('pointermove', move);
+      sp.addEventListener('pointerup', up);
+    });
+    sp.addEventListener('dblclick', defaultMonitor);
+    sp.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 96 : 24;
+      if (e.key === 'ArrowUp') { e.preventDefault(); setMonitor((S.monH || 300) - step); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); setMonitor((S.monH || 300) + step); }
+      else if (e.key === 'Home') { e.preventDefault(); setMonitor(0); }
+      else if (e.key === 'End') { e.preventDefault(); setMonitor(1e5); }
+      else if (e.key === 'Enter') { e.preventDefault(); defaultMonitor(); }
+    });
+    new ResizeObserver(fitFrame).observe($('viewer'));
+    window.addEventListener('resize', () => { if (S.monH) setMonitor(S.monH, false); if (S.fit) fitZoom(); });
+  })();
+
+  /* ---------- picture strips and sound shapes for the clips ---------- */
+  const makeThumbs = async () => {
+    const tv = document.createElement('video');
+    tv.muted = true; tv.preload = 'auto'; tv.playsInline = true; tv.src = video.currentSrc || video.src;
+    await once(tv, 'loadeddata', 8000);
+    if (!tv.videoWidth) return;
+    const step = Math.max(fr(), S.dur / 140);
+    const n = Math.ceil(S.dur / step);
+    const th = 80; const tw = Math.round(th * S.ar);
+    S.thumbStep = step;
+    for (let i = 0; i < n; i++) {
+      tv.currentTime = Math.min(S.dur - fr() / 2, (i + 0.5) * step);
+      await once(tv, 'seeked', 3000);
+      const cv = document.createElement('canvas');
+      cv.width = tw; cv.height = th;
+      try { cv.getContext('2d').drawImage(tv, 0, 0, tw, th); } catch { return; }
+      S.thumbs[i] = cv;
+      if (i % 12 === 11) scheduleRender();
+    }
+    tv.removeAttribute('src'); tv.load();
+    scheduleRender();
+  };
+  const PEAK_RATE = 200;
+  const loadPeaks = async (url) => {
+    if (url in S.peaks) return;
+    S.peaks[url] = null;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.arrayBuffer();
+      const ctx = new OfflineAudioContext(1, 1, 22050);
+      const buf = await ctx.decodeAudioData(data);
+      const per = buf.sampleRate / PEAK_RATE;
+      const n = Math.ceil(buf.length / per);
+      const peaks = new Float32Array(n);
+      let max = 1e-6;
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < n; i++) {
+          let m = peaks[i];
+          const end = Math.min(d.length, Math.floor((i + 1) * per));
+          for (let j = Math.floor(i * per); j < end; j++) { const v = Math.abs(d[j]); if (v > m) m = v; }
+          peaks[i] = m; if (m > max) max = m;
+        }
+      }
+      S.peaks[url] = { data: peaks, max };
+      scheduleRender();
+    } catch {
+      S.peaks[url] = false;
+    }
+  };
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const canvasFor = (w, h) => {
+    const cv = document.createElement('canvas');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.min(6000, w);
+    cv.width = Math.max(1, Math.round(cw * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
+    const g = cv.getContext('2d');
+    g.scale(cv.width / w, cv.height / h);
+    return { cv, g };
+  };
+  const drawWave = (c, w, h, peaks) => {
+    const { cv, g } = canvasFor(w, h);
+    g.fillStyle = cssVar('--wave');
+    const len = lenOf(c); const mid = h / 2 + 4; const amp = (h - 14) / 2;
+    const cols = Math.min(w, 3000); const colW = w / cols;
+    for (let x = 0; x < cols; x++) {
+      const a = c.m + (x / cols) * len; const b = c.m + ((x + 1) / cols) * len;
+      const i0 = Math.max(0, Math.floor(a * PEAK_RATE)); const i1 = Math.min(peaks.data.length, Math.ceil(b * PEAK_RATE));
+      let v = 0;
+      for (let i = i0; i < i1; i++) if (peaks.data[i] > v) v = peaks.data[i];
+      const bh = Math.max(0.5, Math.sqrt(v / peaks.max) * amp);
+      g.fillRect(x * colW, mid - bh, Math.max(0.6, colW * 0.8), bh * 2);
+    }
+    return cv;
+  };
+  const drawStrip = (c, w, h) => {
+    const { cv, g } = canvasFor(w, h);
+    const tileW = Math.max(8, h * S.ar);
+    for (let x = 0; x < w; x += tileW) {
+      const mt = clamp(c.m + (x + Math.min(tileW, w - x) / 2) / S.pps, c.mMin, c.mMax - fr());
+      const i = Math.floor(mt / S.thumbStep);
+      const img = i < S.thumbs.length ? S.thumbs[i] : null;
+      if (img) g.drawImage(img, x, 0, tileW, h);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + tileW - 1, 0, 1, h);
+    }
+    /* Stripes over any part the render does not hold yet. */
+    const stripes = (x0, x1) => {
+      if (x1 <= x0) return;
+      g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, h); g.clip();
+      g.fillStyle = 'rgba(27,26,25,0.7)'; g.fillRect(x0, 0, x1 - x0, h);
+      g.strokeStyle = 'rgba(252,250,248,0.3)'; g.lineWidth = 1;
+      for (let k = x0 - h; k < x1; k += 7) { g.beginPath(); g.moveTo(k, h); g.lineTo(k + h, 0); g.stroke(); }
+      g.restore();
+    };
+    stripes(0, Math.min(w, (c.mMin - c.m) * S.pps));
+    stripes(Math.max(0, (c.mMax - c.m) * S.pps), w);
+    return cv;
+  };
+
+  /* ---------- timeline drawing ---------- */
+  let renderQueued = false;
+  const scheduleRender = () => {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; if (!drag) renderTimeline(); });
+  };
+  const packLanes = (t) => {
+    const lanes = new Map();
+    if (t.sequence || t.clips.every((c) => c.mode === 'mirror')) { t.clips.forEach((c) => lanes.set(c.id, 0)); return { lanes, count: 1 }; }
+    const ends = [];
+    t.clips.forEach((c) => {
+      let li = ends.findIndex((e) => e <= c.start + 1e-6);
+      if (li < 0) { li = ends.length; ends.push(0); }
+      ends[li] = c.start + visualW(c) / S.pps;
+      lanes.set(c.id, li);
+    });
+    return { lanes, count: Math.max(1, ends.length) };
+  };
+  const labelW = (c) => Math.min(150, c.label.length * 6.3 + 10);
+  /* Clips wider than this keep their name inside, cut short if needed. Narrower ones get the name beside them. */
+  const TAG_BELOW = 40;
+  const tagged = (t, w) => t.kind !== 'video' && w < TAG_BELOW;
+  const visualW = (c) => { const w = Math.max(3, lenOf(c) * S.pps); return w >= TAG_BELOW ? w : w + 4 + labelW(c); };
+  const rowHeight = (t) => packLanes(t).count * LANE_H[t.kind] + 6;
+  const notesOn = (id) => S.notes.filter((n) => n.status !== 'done' && n.clip && noteClip(n)?.id === id).length;
+  const baseIdOf = (id) => String(id).split('~')[0];
+  /* Where a clip plays against the picture it belongs to, in render time. A sound that only followed its scene has not moved. */
+  const relPos = (tracks, c) => {
+    const lead = c.link ? findClip(tracks, c.link)?.c : null;
+    return lead ? c.start - (lead.start - lead.m) : c.start;
+  };
+  const TOL = 1e-3;
+  const ownMove = (c, b, t) => (t.sequence || c.mode === 'mirror' ? 0 : (relPos(S.tracks, c) - relPos(S.base, b)) - (c.m - b.m));
+  const isChanged = (c) => {
+    if (S.view === 'original') return false;
+    if (c.from) return true;
+    const f = findClip(S.base, c.id);
+    if (!f) return true;
+    const b = f.c;
+    return Math.abs(lenOf(b) - lenOf(c)) > TOL || Math.abs(b.m - c.m) > TOL || Math.abs(ownMove(c, b, f.t)) > TOL;
+  };
+  const barLen = () => (S.cfg?.bpm ? 240 / S.cfg.bpm : 0);
+
+  const rulerRow = (W, end) => {
+    const row = el('div', 'tl-row ruler');
+    const head = el('div', 'tl-head', S.view === 'original' ? 'As rendered' : 'Your edit');
+    const lane = el('div', 'tl-lane ruler-lane');
+    lane.style.width = `${W}px`;
+    const pps = S.pps; const bar = barLen();
+    const steps = [fr(), 2 * fr(), 5 * fr(), 10 * fr(), 0.5, 1, 2, 5, 10, 15, 30, 60, 120];
+    const byBars = bar && bar * pps >= 64;
+    const major = byBars ? bar : (steps.find((s) => s * pps >= 76) || 120);
+    const minor = byBars ? (bar / 4) * pps >= 10 ? bar / 4 : null : (steps.slice().reverse().find((s) => s < major - 1e-9 && s * pps >= 9 && Math.abs(major / s - Math.round(major / s)) < 1e-6) || null);
+    if (pps / S.fps >= 7) {
+      for (let f = 0; f / S.fps <= end; f++) { const k = el('div', 'tick frame-tick'); k.style.left = `${(f / S.fps) * pps}px`; lane.append(k); }
+    }
+    if (minor) for (let t = 0; t <= end + 1e-9; t += minor) { const k = el('div', 'tick'); k.style.left = `${t * pps}px`; lane.append(k); }
+    for (let t = 0, i = 1; t <= end + 1e-9; t += major, i++) {
+      const k = el('div', 'tick major'); k.style.left = `${t * pps}px`;
+      const lab = el('span', 'tick-label');
+      if (byBars) { lab.append(el('b', null, String(i)), fmt(t).replace(/\.00$/, '')); } else lab.textContent = fmt(t).replace(/\.00$/, '');
+      k.append(lab); lane.append(k);
+    }
+    (S.cfg.markers || S.cfg.moments || []).forEach((m) => {
+      const t = toProgram(Number(m.t) || 0);
+      if (t == null) return;
+      const k = el('div', 'marker'); k.style.left = `${t * pps}px`; k.title = `${m.label} · ${fmt(t)}`;
+      lane.append(k);
+    });
+    ordered().forEach((n) => {
+      if (S.filter === 'open' && n.status === 'done') return;
+      const t = noteT(n);
+      if (t == null) return;
+      const d = el('button', `note-dot${n.status === 'done' ? ' done' : ''}`);
+      d.type = 'button'; d.style.left = `${t * pps}px`;
+      d.title = `${numberOf(n.id)}. ${n.text}`;
+      d.setAttribute('aria-label', `Note ${numberOf(n.id)} at ${fmt(t)}`);
+      d.dataset.note = n.id;
+      lane.append(d);
+    });
+    const ph = el('div', 'ph-head'); ph.id = 'phHead';
+    lane.append(ph);
+    row.append(head, lane);
+    return row;
+  };
+
+  const trackRow = (t, W) => {
+    const { lanes, count } = packLanes(t);
+    const laneH = LANE_H[t.kind];
+    const h = count * laneH + 6;
+    const row = el('div', `tl-row k-${t.kind}`);
+    row.style.height = `${h}px`;
+    row.dataset.track = t.id;
+    const head = el('div', 'tl-head');
+    const name = el('div', 'name');
+    name.append(el('span', 'code', t.code), el('span', null, t.name));
+    const open = S.notes.filter((n) => n.status !== 'done' && n.track === t.id).length;
+    const sub = el('div', 'sub', `${t.clips.length} clip${t.clips.length === 1 ? '' : 's'}${open ? ` · ${open} note${open === 1 ? '' : 's'}` : ''}${t.sequence ? ' · in order' : ''}`);
+    head.append(name, sub);
+    head.title = `${t.name}: ${KIND_NAME[t.kind]}${t.sequence ? '. Clips play one after another; drag one to change the order.' : '. Drag clips to move them in time.'}`;
+    const lane = el('div', 'tl-lane');
+    lane.style.width = `${W}px`;
+    lane.style.height = `${h - 1}px`;
+    const bar = barLen();
+    if (bar) { lane.style.backgroundImage = 'linear-gradient(to right, var(--grid) 1px, transparent 1px)'; lane.style.backgroundSize = `${bar * S.pps}px 100%`; }
+    t.clips.forEach((c) => {
+      const li = lanes.get(c.id) || 0;
+      lane.append(clipEl(t, c, li, laneH));
+      const w = Math.max(3, lenOf(c) * S.pps);
+      if (tagged(t, w)) {
+        const tag = el('span', `clip-tag${c.id === S.sel ? ' sel' : ''}`, c.label);
+        tag.dataset.for = c.id;
+        const count = notesOn(c.id);
+        if (count) { const dot = el('span', 'badge', String(count)); dot.style.cssText = 'position:static;display:inline-block;margin-left:5px;vertical-align:1px'; tag.append(dot); }
+        tag.style.cssText = `left:${c.start * S.pps + w + 4}px;top:${3 + li * laneH + (laneH - 6) / 2 - 7}px;max-width:${labelW(c)}px`;
+        lane.append(tag);
+      }
+    });
+    row.append(head, lane);
+    return row;
+  };
+
+  const clipEl = (t, c, laneIndex, laneH) => {
+    const e = el('div', `clip k-${t.kind}`);
+    if (c.id === S.sel) e.classList.add('sel');
+    if (isChanged(c)) e.classList.add('changed');
+    if (c.outside) e.classList.add('outside');
+    e.dataset.id = c.id;
+    const w = Math.max(3, lenOf(c) * S.pps);
+    const h = laneH - 6;
+    e.style.cssText = `left:${c.start * S.pps}px;width:${w}px;top:${3 + laneIndex * laneH}px;height:${h}px`;
+    if (t.kind === 'video' && S.thumbs.length) e.append(drawStrip(c, w, h));
+    else if (t.audio && S.peaks[t.audio]) e.append(drawWave(c, w, h, S.peaks[t.audio]));
+    if (!tagged(t, w)) e.append(el('span', 'lbl', c.label));
+    const count = notesOn(c.id);
+    if (count && w >= 18) e.append(el('span', 'badge', String(count)));
+    if (canEdit() && c.mode !== 'mirror' && w >= 14) { e.append(el('span', 'h l'), el('span', 'h r')); }
+    const follows = c.link ? clipById(c.link) : null;
+    e.title = `${c.label}${c.info ? ` (${c.info})` : ''}\n${fmt(c.start)} to ${fmt(c.end)} · ${secs(lenOf(c))}${follows ? `\nMoves with ${follows.label}` : ''}`;
+    return e;
+  };
+
+  const renderTimeline = () => {
+    const tracks = shown();
+    const end = Math.max(progDur(), maxEnd(tracks));
+    const W = Math.ceil(end * S.pps) + 80;
+    const content = $('tlContent');
+    content.style.width = `${HEAD_W + W}px`;
+    const frag = document.createDocumentFragment();
+    frag.append(rulerRow(W, end));
+    tracks.forEach((t) => frag.append(trackRow(t, W)));
+    const line = el('div', 'ph-line'); line.id = 'phLine';
+    frag.append(line);
+    content.replaceChildren(frag);
+    $('timeline').classList.toggle('razor', S.tool === 'razor' && canEdit());
+    $('timeline').classList.toggle('locked', !canEdit());
+    updatePlayhead();
+    syncZoomSlider();
+  };
+
+  const renderToolbar = () => {
+    $('toolSelect').setAttribute('aria-pressed', String(S.tool === 'select'));
+    $('toolRazor').setAttribute('aria-pressed', String(S.tool === 'razor'));
+    $('toolRazor').disabled = !canEdit();
+    $('undo').disabled = !S.undo.length || !canEdit();
+    $('redo').disabled = !S.redo.length || !canEdit();
+    $('snapBtn').setAttribute('aria-pressed', String(S.snap));
+    $('viewEdited').setAttribute('aria-pressed', String(S.view === 'edited'));
+    $('viewOriginal').setAttribute('aria-pressed', String(S.view === 'original'));
+  };
+
+  const renderAll = () => {
+    renderToolbar();
+    renderTimeline();
+    renderInspector();
+    renderNotes();
+    renderChanges();
+  };
+
+  /* ---------- zoom ---------- */
+  const zoomToSlider = (pps) => Math.round((Math.log(pps / MIN_PPS) / Math.log(MAX_PPS / MIN_PPS)) * 1000);
+  const sliderToZoom = (v) => MIN_PPS * Math.pow(MAX_PPS / MIN_PPS, v / 1000);
+  const syncZoomSlider = () => { $('zoom').value = String(zoomToSlider(S.pps)); };
+  const xToT = (clientX) => {
+    const r = $('tlContent').getBoundingClientRect();
+    return Math.max(0, (clientX - r.left - HEAD_W) / S.pps);
+  };
+  const setZoom = (pps, anchorX) => {
+    const sc = $('tlScroll');
+    const r = sc.getBoundingClientRect();
+    const ax = anchorX ?? (r.left + HEAD_W + (sc.clientWidth - HEAD_W) / 2);
+    const t = xToT(ax);
+    S.pps = clamp(pps, MIN_PPS, MAX_PPS);
+    S.fit = false;
+    renderTimeline();
+    sc.scrollLeft = Math.max(0, HEAD_W + t * S.pps - (ax - r.left));
+  };
+  const fitZoom = () => {
+    const sc = $('tlScroll');
+    S.pps = clamp((sc.clientWidth - HEAD_W - 30) / Math.max(progDur(), maxEnd()), MIN_PPS, MAX_PPS);
+    S.fit = true;
+    renderTimeline();
+    sc.scrollLeft = 0;
+  };
+  $('zoom').addEventListener('input', (e) => setZoom(sliderToZoom(Number(e.target.value))));
+  $('fitBtn').addEventListener('click', fitZoom);
+  $('tlScroll').addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    setZoom(S.pps * Math.exp(-e.deltaY * 0.01), e.clientX);
+  }, { passive: false });
+
+  /* ---------- timeline pointer work: scrub, select, move, trim, reorder, cut ---------- */
+  let drag = null;
+  const tip = (text, x, y) => { const t = $('tip'); t.textContent = text; t.style.left = `${x}px`; t.style.top = `${y}px`; t.hidden = false; };
+  const hideTip = () => { $('tip').hidden = true; };
+  const guide = (cls, t) => {
+    let g = $('tlContent').querySelector(`.${cls}`);
+    if (t == null) { if (g) g.remove(); return; }
+    if (!g) { g = el('div', cls); $('tlContent').append(g); }
+    g.style.left = `${HEAD_W + t * S.pps}px`;
+    return g;
+  };
+  const snapCandidates = (exclude) => {
+    const out = [0, S.T, progDur()];
+    shown().forEach((t) => t.clips.forEach((c) => { if (!exclude.has(c.id)) out.push(c.start, c.end); }));
+    const bar = barLen();
+    if (bar) for (let t = 0; t <= maxEnd() + bar; t += bar / 4) out.push(t);
+    return out;
+  };
+  const snapTo = (t, cands, free) => {
+    const f = snapF(t);
+    if (free || !S.snap) return { t: f, hit: false, d: Infinity };
+    let best = null; let bd = SNAP_PX / S.pps;
+    cands.forEach((v) => { const d = Math.abs(v - t); if (d < bd) { bd = d; best = v; } });
+    return best == null ? { t: f, hit: false, d: Infinity } : { t: snapF(best), hit: true, d: bd };
+  };
+  const groupIds = (id) => {
+    const tracks = shown();
+    const lead = leaderId(tracks, id);
+    const lc = findClip(tracks, lead)?.c;
+    return new Set([id, lead, ...(lc?.link ? [lc.link] : []), ...followersOf(tracks, lead).map((f) => f.id)]);
+  };
+  const trimLimits = (t, c) => ({
+    headMin: t.sequence ? (c.in != null ? c.start - c.in : c.start - 30) : Math.max(0, c.in != null ? c.start - c.in : 0),
+    headMax: c.end - fr(),
+    tailMin: c.start + fr(),
+    tailMax: c.out != null && c.srcLen != null ? c.end + Math.max(0, c.srcLen - c.out) : c.end + 30,
   });
 
-  /* ---------- notes: numbering, list, markers, pins ---------- */
-  const ordered = () => [...state.notes].sort((a, b) => a.t - b.t || a.createdAt - b.createdAt);
+  const startScrub = (e) => {
+    if (S.playing) stop();
+    seek(xToT(e.clientX));
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    const move = (ev) => seek(xToT(ev.clientX));
+    const up = () => {
+      target.removeEventListener('pointermove', move);
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => target.removeEventListener(n, up));
+    };
+    target.addEventListener('pointermove', move);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => target.addEventListener(n, up));
+  };
+
+  const content = $('tlContent');
+  content.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const dot = e.target.closest('.note-dot');
+    if (dot) { goToNote(S.notes.find((n) => n.id === dot.dataset.note)); return; }
+    if (e.target.closest('.ruler-lane')) { e.preventDefault(); startScrub(e); return; }
+    const ce = e.target.closest('.clip');
+    if (!ce) {
+      if (e.target.closest('.tl-lane')) { select(null); e.preventDefault(); startScrub(e); }
+      return;
+    }
+    e.preventDefault();
+    const c = clipById(ce.dataset.id);
+    if (!c) return;
+    const t = trackOf(c.id);
+    const at = xToT(e.clientX);
+    if (S.tool === 'razor' && canEdit()) {
+      const cut = snapTo(at, snapCandidates(new Set([c.id])), e.shiftKey).t;
+      opSplit(c.id, cut);
+      return;
+    }
+    select(c.id);
+    const handle = e.target.closest('.h');
+    let id = c.id; let tr = t; let cc = c; let node = ce;
+    if (!handle && c.mode === 'mirror') {
+      id = c.link; tr = trackOf(id); cc = clipById(id);
+      node = content.querySelector(`.clip[data-id="${CSS.escape(id)}"]`) || ce;
+    }
+    drag = {
+      id, node, t: tr, c: { ...cc }, x0: e.clientX, at, moved: false, free: false,
+      kind: handle ? (handle.classList.contains('l') ? 'l' : 'r') : (tr.sequence ? 'order' : 'move'),
+      cands: snapCandidates(groupIds(c.id)), lim: trimLimits(tr, cc), value: null,
+    };
+    if (S.playing) stop();
+    content.setPointerCapture(e.pointerId);
+  });
+
+  content.addEventListener('pointermove', (e) => {
+    if (S.tool === 'razor' && !drag && canEdit()) {
+      const ce = e.target.closest('.clip');
+      guide('razor-line', ce ? snapTo(xToT(e.clientX), snapCandidates(new Set([ce.dataset.id])), e.shiftKey).t : null);
+    }
+    if (!drag) return;
+    const dx = e.clientX - drag.x0;
+    if (!drag.moved && Math.abs(dx) < 4) return;
+    if (!canEdit()) return;
+    drag.moved = true;
+    document.body.classList.add('dragging');
+    const dt = dx / S.pps; const free = e.shiftKey; const c = drag.c; const n = drag.node;
+    if (drag.kind === 'move') {
+      const len = lenOf(c);
+      const a = snapTo(c.start + dt, drag.cands, free); const b = snapTo(c.start + dt + len, drag.cands, free);
+      let s = a.d <= b.d ? a.t : b.t - len;
+      s = Math.max(0, snapF(s));
+      drag.value = s;
+      n.style.left = `${s * S.pps}px`;
+      guide('snap-line', a.hit || b.hit ? (a.d <= b.d ? a.t : b.t) : null);
+      tip(`${fmt(s)}  ${fmtD(s - c.start)}`, e.clientX, e.clientY);
+    } else if (drag.kind === 'order') {
+      n.classList.add('lifted');
+      n.style.transform = `translateX(${dx}px)`;
+      const others = drag.t.clips.filter((k) => k.id !== drag.id);
+      const centreT = c.start + dt + lenOf(c) / 2;
+      const idx = others.filter((k) => (k.start + k.end) / 2 < centreT).length;
+      drag.value = idx;
+      const lineT = idx < others.length ? others[idx].start - (others[idx].start > c.start ? lenOf(c) : 0) : (others.length ? others[others.length - 1].end - (others[others.length - 1].end > c.start ? lenOf(c) : 0) : 0);
+      const g = guide('drop-line', lineT);
+      const row = n.closest('.tl-row');
+      g.style.top = `${row.offsetTop + 2}px`; g.style.height = `${row.offsetHeight - 4}px`;
+      tip(idx === drag.t.clips.indexOf(drag.t.clips.find((k) => k.id === drag.id)) ? 'Same place' : `Move to place ${idx + 1} of ${drag.t.clips.length}`, e.clientX, e.clientY);
+    } else if (drag.kind === 'l') {
+      const sn = snapTo(c.start + dt, drag.cands, free);
+      const s = clamp(sn.t, drag.lim.headMin, drag.lim.headMax);
+      drag.value = s;
+      n.style.left = `${s * S.pps}px`; n.style.width = `${Math.max(3, (c.end - s) * S.pps)}px`;
+      guide('snap-line', sn.hit ? s : null);
+      const d = s - c.start;
+      tip(`${d >= 0 ? 'Cut' : 'Add'} ${secs(Math.abs(d))} at the start`, e.clientX, e.clientY);
+    } else {
+      const sn = snapTo(c.end + dt, drag.cands, free);
+      const en = clamp(sn.t, drag.lim.tailMin, drag.lim.tailMax);
+      drag.value = en;
+      n.style.width = `${Math.max(3, (en - c.start) * S.pps)}px`;
+      guide('snap-line', sn.hit ? en : null);
+      const d = en - c.end;
+      tip(`${d <= 0 ? 'Cut' : 'Add'} ${secs(Math.abs(d))} at the end${en > (c.mMax + (c.m - c.start)) + 1e-6 && drag.t.kind === 'video' ? ' (needs a render)' : ''}`, e.clientX, e.clientY);
+    }
+  });
+
+  const endDrag = (e) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    document.body.classList.remove('dragging');
+    hideTip(); guide('snap-line', null); guide('drop-line', null);
+    if (!d.moved || d.value == null) {
+      if (e && e.type === 'pointerup') {
+        const c = clipById(d.id) || d.c;
+        const sel = clipById(S.sel) || c;
+        seek(clamp(d.at, sel.start, sel.end - fr()));
+      }
+      return;
+    }
+    if (d.kind === 'move') opMove(d.id, d.value);
+    else if (d.kind === 'order') opReorder(d.id, d.value);
+    else if (d.kind === 'l') opTrimHead(d.id, d.value);
+    else opTrimTail(d.id, d.value);
+    renderTimeline();
+  };
+  content.addEventListener('pointerup', endDrag);
+  content.addEventListener('pointercancel', () => { drag = null; document.body.classList.remove('dragging'); hideTip(); renderTimeline(); });
+  content.addEventListener('pointerleave', () => guide('razor-line', null));
+
+  const select = (id) => {
+    S.sel = id;
+    content.querySelectorAll('.clip.sel, .clip-tag.sel').forEach((n) => n.classList.remove('sel'));
+    if (id) content.querySelectorAll(`.clip[data-id="${CSS.escape(id)}"], .clip-tag[data-for="${CSS.escape(id)}"]`).forEach((n) => n.classList.add('sel'));
+    renderInspector();
+  };
+
+  /* ---------- the selected clip ---------- */
+  const fact = (dl, k, v) => { dl.append(el('dt', null, k), el('dd', null, v)); };
+  const renderInspector = () => {
+    const box = $('inspector');
+    const c = S.sel && clipById(S.sel);
+    if (!c) { box.hidden = true; box.replaceChildren(); return; }
+    const t = trackOf(c.id);
+    box.replaceChildren();
+    box.hidden = false;
+    box.className = `inspector k-${t.kind}`;
+    const top = el('div', 'insp-top');
+    const kind = el('span', 'insp-kind');
+    kind.append(el('i'), `${t.code} ${t.name} · ${KIND_NAME[t.kind]}`);
+    const x = el('button', 'x-btn'); x.type = 'button'; x.setAttribute('aria-label', 'Clear the selection');
+    x.innerHTML = '<svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
+    x.addEventListener('click', () => select(null));
+    top.append(kind, x);
+    const dl = el('dl', 'facts');
+    fact(dl, 'Timeline', `${fmt(c.start)} → ${fmt(c.end)} · ${secs(lenOf(c))}`);
+    if (S.view === 'edited' && S.edited) fact(dl, 'In the render', `${fmt(c.m)} → ${fmt(c.m + lenOf(c))}`);
+    if (c.in != null && c.out != null) fact(dl, 'Source', `${c.source ? `${c.source} ` : ''}${c.in.toFixed(2)} → ${c.out.toFixed(2)} s`);
+    if (c.info) fact(dl, 'Detail', c.info);
+    box.append(top, el('h3', null, c.label), dl);
+    const lead = c.link ? clipById(c.link) : null;
+    if (lead) box.append(el('p', 'insp-note', c.mode === 'mirror' ? `Locked to ${lead.label} in ${trackOf(lead.id).name}. Edit that clip and this one follows.` : `Moves with ${lead.label} when that clip moves.${c.outside ? ' Its clip no longer reaches this sound.' : ''}`));
+    const acts = el('div', 'insp-actions');
+    const add = el('button', 'btn primary'); add.type = 'button'; add.append('Note on this', el('kbd', null, 'N'));
+    add.addEventListener('click', openComposer);
+    acts.append(add);
+    if (canEdit()) {
+      const sp = el('button', 'btn', 'Split at playhead'); sp.type = 'button';
+      sp.disabled = !(S.T > c.start && S.T < c.end);
+      sp.addEventListener('click', () => opSplit(c.id, S.T));
+      const del = el('button', 'btn', 'Remove'); del.type = 'button';
+      del.addEventListener('click', () => opRemove(c.id));
+      acts.append(sp, del);
+      if (!t.sequence && c.mode !== 'mirror') {
+        const l = el('button', 'btn icon', '‹'); l.type = 'button'; l.title = 'Move one frame earlier'; l.setAttribute('aria-label', l.title);
+        const r = el('button', 'btn icon', '›'); r.type = 'button'; r.title = 'Move one frame later'; r.setAttribute('aria-label', r.title);
+        l.addEventListener('click', () => opMove(c.id, c.start - fr()));
+        r.addEventListener('click', () => opMove(c.id, c.start + fr()));
+        acts.append(l, r);
+      }
+    }
+    box.append(acts);
+  };
+
+  /* ---------- notes ---------- */
+  const ordered = () => [...S.notes].sort((a, b) => a.t - b.t || a.createdAt - b.createdAt);
   const numberOf = (id) => ordered().findIndex((n) => n.id === id) + 1;
-  const visible = () => ordered().filter((n) => state.filter === 'all' || n.status !== 'done');
-  const authorName = (n) => (state.me && n.author === state.me ? 'You' : state.names[n.author] || (n.author === 'local' ? 'You' : 'Someone'));
+  const visible = () => ordered().filter((n) => S.filter === 'all' || n.status !== 'done');
+  const authorName = (n) => (S.me && n.author === S.me ? 'You' : S.names[n.author] || (n.author === 'local' ? 'You' : 'Someone'));
+  const noteClip = (n) => {
+    if (!n.clip) return null;
+    const tracks = shown();
+    const all = tracks.flatMap((t) => t.clips).filter((c) => c.id === n.clip || baseIdOf(c.id) === baseIdOf(n.clip));
+    const h = fr() / 2;
+    return all.find((c) => n.t >= c.m - h && n.t < c.m + lenOf(c) - h) || (all.length === 1 ? all[0] : null);
+  };
+  const noteT = (n) => {
+    const c = noteClip(n);
+    if (c) return clamp(c.start + (n.t - c.m), c.start, c.end - fr());
+    return toProgram(n.t);
+  };
+  const targetChip = (n) => {
+    const tr = n.track && (shown().find((t) => t.id === n.track) || S.base.find((t) => t.id === n.track));
+    const chip = el('span', `chip k-${tr ? tr.kind : 'video'}`);
+    chip.append(el('i'), el('span', null, n.target || 'Whole frame'));
+    return chip;
+  };
+  const goToNote = (n) => {
+    if (!n) return;
+    S.activeId = n.id;
+    if (S.playing) stop();
+    const c = noteClip(n);
+    if (c) select(c.id);
+    const t = noteT(n);
+    if (t != null) seek(t); else toast('This note sits on picture your edit removed.');
+    renderNotes();
+  };
 
   const renderNotes = () => {
-    const open = state.notes.filter((n) => n.status !== 'done').length;
-    $('noteCount').textContent = `Notes · ${open} open`;
+    const open = S.notes.filter((n) => n.status !== 'done').length;
+    $('noteCount').textContent = open ? String(open) : '';
     const list = $('list');
     list.replaceChildren();
     const items = visible();
     if (!items.length) {
-      const e = document.createElement('div');
-      e.className = 'empty';
-      const b = document.createElement('b');
-      b.textContent = state.notes.length ? 'Every note is resolved.' : 'No notes yet.';
-      const p = document.createElement('span');
-      p.textContent = state.notes.length
-        ? 'Switch to All to see them.'
-        : 'Pause on the frame you want to change, press N, and write what should change. Pin a spot on the picture if it helps.';
-      e.append(b, p); list.append(e);
+      const e = el('div', 'empty');
+      e.append(el('b', null, S.notes.length ? 'Every note is resolved.' : 'No notes yet.'),
+        el('span', null, S.notes.length ? 'Switch to All to see them.' : 'Click a clip in the timeline, even a tiny sound, and press N. Or pause on any frame and press N. Pin a spot on the picture if it helps.'));
+      list.append(e);
     }
     items.forEach((n) => {
-      const row = document.createElement('div');
-      row.className = `note${n.status === 'done' ? ' done' : ''}${n.id === state.activeId ? ' active' : ''}`;
+      const row = el('div', `note${n.status === 'done' ? ' done' : ''}${n.id === S.activeId ? ' active' : ''}`);
       row.tabIndex = 0;
-      const num = document.createElement('span');
-      num.className = 'num'; num.textContent = numberOf(n.id);
-      const body = document.createElement('div');
-      const top = document.createElement('div');
-      top.className = 'note-top';
-      const when = document.createElement('span');
-      when.className = 'when'; when.textContent = `${fmt(n.t)} · f${n.frame}`;
-      const sc = sceneAt(n.t);
-      const where = document.createElement('span'); where.textContent = sc ? sc.name : '';
-      const who = document.createElement('span'); who.textContent = authorName(n);
-      top.append(when, where, who);
-      const text = document.createElement('p');
-      text.className = 'note-text'; text.textContent = n.text;
-      const actions = document.createElement('div');
-      actions.className = 'note-actions';
-      const resolve = document.createElement('button');
-      resolve.type = 'button'; resolve.className = 'linkish';
-      resolve.textContent = n.status === 'done' ? 'Reopen' : 'Resolve';
+      const body = el('div');
+      const top = el('div', 'note-top');
+      const t = noteT(n);
+      top.append(el('span', 'when', t == null ? `render ${fmt(n.t)}` : fmt(t)), targetChip(n), el('span', null, authorName(n)));
+      const actions = el('div', 'note-actions');
+      const resolve = el('button', 'linkish', n.status === 'done' ? 'Reopen' : 'Resolve'); resolve.type = 'button';
       resolve.addEventListener('click', (ev) => { ev.stopPropagation(); setStatus(n, n.status === 'done' ? 'open' : 'done'); });
       actions.append(resolve);
       if (canDelete(n)) {
-        const del = document.createElement('button');
-        del.type = 'button'; del.className = 'linkish'; del.textContent = 'Delete';
+        const del = el('button', 'linkish', 'Delete'); del.type = 'button';
         del.addEventListener('click', (ev) => { ev.stopPropagation(); removeNote(n, del); });
         actions.append(del);
       }
-      body.append(top, text, actions);
-      row.append(num, body);
-      const go = () => { state.activeId = n.id; video.pause(); seekFrame(n.frame); renderNotes(); };
-      row.addEventListener('click', go);
-      row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(); });
+      body.append(top, el('p', 'note-text', n.text), actions);
+      row.append(el('span', 'num', String(numberOf(n.id))), body);
+      row.addEventListener('click', () => goToNote(n));
+      row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') goToNote(n); });
       list.append(row);
-    });
-
-    const markers = $('rowNotes');
-    markers.replaceChildren();
-    ordered().forEach((n) => {
-      const d = document.createElement('button');
-      d.type = 'button';
-      d.className = `dot${n.status === 'done' ? ' done' : ''}`;
-      d.style.left = pct(n.t);
-      d.title = `${numberOf(n.id)}. ${n.text}`;
-      d.setAttribute('aria-label', `Note ${numberOf(n.id)} at ${fmt(n.t)}`);
-      d.addEventListener('click', () => { state.activeId = n.id; video.pause(); seekFrame(n.frame); renderNotes(); });
-      markers.append(d);
     });
     renderPins();
   };
@@ -378,71 +1472,88 @@ textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid va
   const renderPins = () => {
     const pins = $('pins');
     pins.replaceChildren();
-    const f = frameAt(video.currentTime);
-    const near = Math.round(fps() * 0.5);
+    const p = mapT(S.T);
+    const f = frameOf(p.mt);
+    const near = Math.round(S.fps * 0.5);
     ordered().forEach((n) => {
-      if (n.x == null || Math.abs(n.frame - f) > near) return;
-      if (state.filter === 'open' && n.status === 'done') return;
-      const p = document.createElement('button');
-      p.type = 'button';
-      p.className = `pin${n.status === 'done' ? ' done' : ''}`;
-      p.style.left = `${n.x * 100}%`; p.style.top = `${n.y * 100}%`;
-      p.textContent = numberOf(n.id);
-      p.title = n.text;
-      p.addEventListener('click', (ev) => { ev.stopPropagation(); state.activeId = n.id; renderNotes(); });
-      pins.append(p);
+      if (n.x == null || p.none || Math.abs(n.frame - f) > near) return;
+      if (S.filter === 'open' && n.status === 'done') return;
+      const b = el('button', `pin${n.status === 'done' ? ' done' : ''}`, String(numberOf(n.id)));
+      b.type = 'button'; b.style.left = `${n.x * 100}%`; b.style.top = `${n.y * 100}%`; b.title = n.text;
+      b.addEventListener('click', (ev) => { ev.stopPropagation(); S.activeId = n.id; renderNotes(); });
+      pins.append(b);
     });
-    if (state.draft && state.draft.x != null) {
-      const p = document.createElement('span');
-      p.className = 'pin draft';
-      p.style.left = `${state.draft.x * 100}%`; p.style.top = `${state.draft.y * 100}%`;
-      p.textContent = '+';
-      pins.append(p);
+    if (S.draft && S.draft.x != null) {
+      const d = el('span', 'pin draft', '+');
+      d.style.left = `${S.draft.x * 100}%`; d.style.top = `${S.draft.y * 100}%`;
+      pins.append(d);
     }
   };
 
-  /* ---------- composer ---------- */
+  /* ---------- the note composer ---------- */
+  const draftTarget = () => {
+    const box = $('draftTarget');
+    box.replaceChildren();
+    const d = S.draft;
+    if (!d) return;
+    const chip = el('span', `chip k-${d.kind || 'video'}`);
+    chip.append(el('i'), el('span', null, d.target ? `On ${d.target}` : 'On the whole frame'));
+    if (d.clip) {
+      const x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Make this a note on the whole frame'; x.setAttribute('aria-label', x.title);
+      x.addEventListener('click', () => { Object.assign(S.draft, { clip: null, track: null, target: '', kind: null }); draftTarget(); });
+      chip.append(x);
+    }
+    box.append(chip);
+  };
   const openComposer = () => {
-    if (state.readOnly) { toast('You can read notes on this page, but not add them.'); return; }
-    video.pause();
-    const f = frameAt(video.currentTime);
-    state.draft = { frame: f, t: timeOfFrame(f) - 0.5 / fps(), x: null, y: null };
-    $('draftWhen').textContent = `${fmt(state.draft.t)} · f${f}`;
+    if (S.readOnly) { toast('You can read notes on this page, but not add them.'); return; }
+    if (S.playing) stop();
+    const c = S.sel && clipById(S.sel);
+    if (c && !(S.T >= c.start && S.T < c.end)) seek(c.start);
+    const p = mapT(S.T);
+    const t = c ? c.m + (S.T - c.start) : p.mt;
+    const tr = c && trackOf(c.id);
+    S.draft = {
+      t: Math.round(t * 1000) / 1000, frame: frameOf(t), x: null, y: null,
+      clip: c ? c.id : null, track: tr ? tr.id : null, kind: tr ? tr.kind : null,
+      target: c ? `${tr.name} › ${c.label}` : '',
+    };
+    $('draftWhen').textContent = `${fmt(S.T)} · render frame ${S.draft.frame}`;
+    draftTarget();
     $('draftPinText').textContent = 'No spot pinned.';
-    $('pinBtn').textContent = 'Pin a spot';
+    $('pinBtn').textContent = 'Pin a spot on the picture';
     $('draftText').value = '';
+    showTab('notes');
     $('composer').hidden = false;
     $('draftText').focus();
     renderPins();
   };
   const closeComposer = () => {
-    state.draft = null; state.pinning = false;
-    $('stage').classList.remove('pinning');
+    S.draft = null; S.pinning = false;
+    $('frameBox').classList.remove('pinning'); $('pinHint').hidden = true;
     $('composer').hidden = true;
     renderPins();
   };
   $('addNote').addEventListener('click', openComposer);
   $('cancelNote').addEventListener('click', closeComposer);
   $('pinBtn').addEventListener('click', () => {
-    if (!state.draft) return;
-    if (state.draft.x != null) {
-      state.draft.x = null; state.draft.y = null;
-      $('draftPinText').textContent = 'No spot pinned.';
-      $('pinBtn').textContent = 'Pin a spot';
+    if (!S.draft) return;
+    if (S.draft.x != null) {
+      S.draft.x = null; S.draft.y = null;
+      $('draftPinText').textContent = 'No spot pinned.'; $('pinBtn').textContent = 'Pin a spot on the picture';
       renderPins(); return;
     }
-    state.pinning = true;
-    $('stage').classList.add('pinning');
+    S.pinning = true;
+    $('frameBox').classList.add('pinning'); $('pinHint').hidden = false;
   });
-  $('stage').addEventListener('click', (e) => {
-    if (!state.pinning || !state.draft) return;
-    const r = $('stage').getBoundingClientRect();
-    state.draft.x = Math.round(((e.clientX - r.left) / r.width) * 1000) / 1000;
-    state.draft.y = Math.round(((e.clientY - r.top) / r.height) * 1000) / 1000;
-    state.pinning = false;
-    $('stage').classList.remove('pinning');
-    $('draftPinText').textContent = 'Spot pinned.';
-    $('pinBtn').textContent = 'Remove the pin';
+  $('frameBox').addEventListener('click', (e) => {
+    if (!S.pinning || !S.draft) return;
+    const r = $('frameBox').getBoundingClientRect();
+    S.draft.x = Math.round(((e.clientX - r.left) / r.width) * 1000) / 1000;
+    S.draft.y = Math.round(((e.clientY - r.top) / r.height) * 1000) / 1000;
+    S.pinning = false;
+    $('frameBox').classList.remove('pinning'); $('pinHint').hidden = true;
+    $('draftPinText').textContent = 'Spot pinned.'; $('pinBtn').textContent = 'Remove the pin';
     renderPins();
     $('draftText').focus();
   });
@@ -450,107 +1561,184 @@ textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid va
     e.preventDefault();
     const text = $('draftText').value.trim();
     if (!text) { toast('Write what should change first.'); $('draftText').focus(); return; }
-    const d = state.draft;
-    const note = { t: Math.round(d.t * 1000) / 1000, frame: d.frame, x: d.x, y: d.y, text, status: 'open', createdAt: Date.now() };
+    const d = S.draft;
+    const note = { t: d.t, frame: d.frame, x: d.x, y: d.y, text, status: 'open', createdAt: Date.now() };
+    if (d.clip) Object.assign(note, { clip: d.clip, track: d.track, target: d.target });
     $('saveNote').disabled = true;
-    try {
-      await addNote(note);
-      closeComposer();
-      toast('Note saved');
-    } catch (err) {
-      toast(saveError(err));
-    } finally {
-      $('saveNote').disabled = false;
-    }
+    try { await addNote(note); closeComposer(); toast('Note saved'); renderTimeline(); }
+    catch (err) { toast(saveError(err)); }
+    finally { $('saveNote').disabled = false; }
   });
 
-  /* ---------- storage: the shared database, or this browser ---------- */
+  /* ---------- where notes and edits are kept ---------- */
   const saveError = (err) => {
     const code = err && err.code;
     if (code === 'local') return 'The note did not save. Is review-server.py still running?';
-    if (code === 'invalid_argument') { setReadOnly(); return 'Your access lets you read notes, not add them.'; }
+    if (code === 'invalid_argument' || code === 'permission_denied') { setReadOnly(); return 'Your access lets you read notes, not add them.'; }
     if (code === 'quota_exceeded') return 'The notes store is full. Delete resolved notes, then try again.';
     if (code === 'resource_exhausted') return 'Too many changes at once. Wait a moment and try again.';
     return 'The note did not save. Check your connection and try again.';
   };
   const setReadOnly = () => {
-    state.readOnly = true;
+    S.readOnly = true;
     $('addNote').disabled = true;
-    showBanner('Your access to this page is view-only, so you can read notes but not add or change them. Ask its owner for Contributor access.');
+    showBanner('Your access to this page is view-only, so you can read notes and changes but not add them. Ask its owner for Contributor access.');
+    renderAll();
   };
-  const showBanner = (msg) => { $('banner').textContent = msg; $('banner').hidden = false; };
-
+  const storeKey = (k) => `${k}:${S.cfg?.title || ''}`;
   const local = {
-    load() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY + ':' + (state.cfg?.title || '')) || '[]'); } catch { return []; } },
-    save() { try { localStorage.setItem(LOCAL_KEY + ':' + (state.cfg?.title || ''), JSON.stringify(state.notes)); } catch { toast('This browser blocked saving. Notes last until you close the page.'); } },
+    load() { try { return JSON.parse(localStorage.getItem(storeKey(LOCAL_KEY)) || '[]'); } catch { return []; } },
+    save() { try { localStorage.setItem(storeKey(LOCAL_KEY), JSON.stringify(S.notes)); } catch { toast('This browser blocked saving. Notes last until you close the page.'); } },
   };
-
-  const canDelete = (n) => state.mode !== 'db' || !state.me || n.author === state.me || state.isOwner;
-
-  /* The project folder: review-server.py keeps notes.json next to this page. */
+  const canDelete = (n) => S.mode !== 'db' || !S.me || n.author === S.me || S.isOwner;
   const file = {
-    async load() {
-      const res = await fetch('api/notes', { cache: 'no-store' });
+    async load(path) {
+      const res = await fetch(path, { cache: 'no-store' });
       if (!res.ok) throw new Error('no server');
-      const data = await res.json();
-      if (!Array.isArray(data)) throw new Error('bad notes');
-      return data;
+      return res.json();
     },
-    async save(notes) {
-      const res = await fetch('api/notes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(notes) });
+    async save(path, body) {
+      const res = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error('save failed');
     },
   };
-
-  /* Apply a change to the list and keep it in the folder or the browser. Rolls back if the folder save fails. */
-  const commitLocal = async (next) => {
-    const before = state.notes;
-    state.notes = next; renderNotes();
-    if (state.mode === 'browser') { local.save(); return true; }
-    try { await file.save(next); return true; }
-    catch { state.notes = before; renderNotes(); toast('The note did not save. Is review-server.py still running?'); return false; }
+  const commitNotes = async (next) => {
+    const before = S.notes;
+    S.notes = next; renderNotes(); renderTimeline();
+    if (S.mode === 'browser') { local.save(); return true; }
+    try { await file.save('api/notes', next); return true; }
+    catch { S.notes = before; renderNotes(); renderTimeline(); toast('The note did not save. Is review-server.py still running?'); return false; }
   };
-
   const addNote = async (note) => {
-    if (state.mode === 'db') {
-      await state.store.collection('notes').add({ ...note, author: state.me || '' });
-      return;
-    }
-    const ok = await commitLocal([...state.notes, { ...note, id: `n${Date.now()}`, author: 'local' }]);
+    if (S.mode === 'db') { await S.store.collection('notes').add({ ...note, author: S.me || '' }); return; }
+    const ok = await commitNotes([...S.notes, { ...note, id: `n${Date.now()}`, author: 'local' }]);
     if (!ok) throw { code: 'local' };
   };
   const setStatus = async (n, status) => {
-    if (state.mode === 'db') {
-      try { await state.store.doc(`notes/${n.id}`).update({ status }); }
-      catch (err) { toast(saveError(err)); }
-      return;
-    }
-    await commitLocal(state.notes.map((x) => (x.id === n.id ? { ...x, status } : x)));
+    if (S.mode === 'db') { try { await S.store.doc(`notes/${n.id}`).update({ status }); } catch (err) { toast(saveError(err)); } return; }
+    await commitNotes(S.notes.map((x) => (x.id === n.id ? { ...x, status } : x)));
   };
   const removeNote = async (n, btn) => {
     if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Click again to delete'; return; }
-    if (state.mode === 'db') {
-      try { await state.store.doc(`notes/${n.id}`).delete(); toast('Note deleted'); }
-      catch (err) { toast(saveError(err)); }
-      return;
-    }
-    if (await commitLocal(state.notes.filter((x) => x.id !== n.id))) toast('Note deleted');
+    if (S.mode === 'db') { try { await S.store.doc(`notes/${n.id}`).delete(); toast('Note deleted'); } catch (err) { toast(saveError(err)); } return; }
+    if (await commitNotes(S.notes.filter((x) => x.id !== n.id))) toast('Note deleted');
   };
 
-  /* Copy every note as plain text, for pasting into Claude. */
+  /* Edits save as edits.json next to the page: the changes in words, and the new tracks for Claude. */
+  const editsPayload = () => ({
+    version: S.cfg.version || '', savedAt: new Date().toISOString(),
+    changes: changesAsText(),
+    tracks: S.tracks.map((t) => ({ id: t.id, clips: t.clips.map((c) => {
+      const o = { id: c.id, label: c.label, start: +c.start.toFixed(4), end: +c.end.toFixed(4), renderStart: +c.m.toFixed(4) };
+      if (c.in != null && c.out != null) { o.in = c.in; o.out = c.out; }
+      if (c.from) o.from = c.from;
+      if (c.link) { o.link = c.link; o.linkMode = c.mode; o.offset = +c.off.toFixed(4); }
+      return o;
+    }) })),
+  });
+  const setSaveState = (text, bad) => { const s = $('saveState'); s.textContent = text; s.classList.toggle('bad', !!bad); };
+  const scheduleSave = () => {
+    clearTimeout(S.saveTimer);
+    setSaveState('Saving…');
+    S.saveTimer = setTimeout(saveEdits, 500);
+  };
+  const saveEdits = async () => {
+    const body = S.edited ? editsPayload() : { version: S.cfg.version || '', savedAt: new Date().toISOString(), changes: '', tracks: [] };
+    try {
+      if (S.mode === 'db') await S.store.doc('edits/current').set(body);
+      else if (S.mode === 'file') await file.save('api/edits', body);
+      else localStorage.setItem(storeKey(EDITS_KEY), JSON.stringify(body));
+      setSaveState(S.edited ? 'Edit saved' : '');
+    } catch {
+      setSaveState('Edit not saved', true);
+      toast(S.mode === 'file' ? 'The edit did not save. Is review-server.py still running?' : 'The edit did not save.');
+    }
+  };
+  const restoreEdits = (saved) => {
+    if (!saved || !Array.isArray(saved.tracks) || !saved.tracks.length) return;
+    if ((saved.version || '') !== (S.cfg.version || '')) {
+      showBanner(`A timeline edit saved for ${saved.version || 'an earlier version'} was set aside, because this is ${S.cfg.version || 'a new version'}. The next edit replaces it.`);
+      return;
+    }
+    const next = clone(S.base);
+    const baseById = new Map(S.base.flatMap((t) => t.clips.map((c) => [c.id, c])));
+    for (const st of saved.tracks) {
+      const t = next.find((x) => x.id === st.id);
+      if (!t || !Array.isArray(st.clips)) continue;
+      t.clips = st.clips.map((sc) => {
+        const b = baseById.get(sc.from || sc.id);
+        if (!b || !isNum(sc.start) || !isNum(sc.end) || !isNum(sc.renderStart)) return null;
+        return { ...b, id: String(sc.id), start: snapF(sc.start), end: snapF(sc.end), m: snapF(sc.renderStart), in: isNum(sc.in) ? sc.in : b.in, out: isNum(sc.out) ? sc.out : b.out,
+          from: sc.from ? String(sc.from) : undefined, link: sc.link ? String(sc.link) : b.link, mode: sc.linkMode || b.mode, off: isNum(sc.offset) ? snapF(sc.offset) : b.off };
+      }).filter(Boolean);
+    }
+    S.tracks = layout(next);
+    S.edited = !sameTracks(S.tracks, S.base);
+    splitCount = S.tracks.flatMap((t) => t.clips).reduce((mx, c) => Math.max(mx, Number(String(c.id).split('~')[1]) || 0), 0);
+  };
+
+  /* ---------- the changes tab ---------- */
+  const renderChanges = () => {
+    const groups = changeGroups();
+    const count = groups.reduce((s, g) => s + g.lines.length, 0);
+    $('changeCount').textContent = count ? String(count) : '';
+    const box = $('changes');
+    box.replaceChildren();
+    if (!count) {
+      const e = el('div', 'empty');
+      e.append(el('b', null, 'No timeline changes yet.'),
+        el('span', null, 'Drag a clip to move it, drag its edges to make it shorter or longer, or press C and click to cut it. Picture clips play in order: drag one to a new place. Every change shows here in words for Claude.'));
+      box.append(e);
+      return;
+    }
+    groups.forEach((g) => {
+      const sec = el('div', `change-group k-${g.track.kind}`);
+      const h = el('h4'); h.append(el('i'), `${g.track.code} ${g.track.name}`);
+      const ul = el('ul');
+      g.lines.forEach((l) => ul.append(el('li', null, l)));
+      sec.append(h, ul);
+      box.append(sec);
+    });
+    const foot = el('div', 'change-foot');
+    foot.append(el('span', null, 'Your edit plays from the current render in the new order, so moved sounds and new material only show once Claude renders it. Copy for Claude hands over the notes and these changes.'));
+    const row = el('div', 'row');
+    const copy = el('button', 'btn primary', 'Copy for Claude'); copy.type = 'button';
+    copy.addEventListener('click', copyAll);
+    const reset = el('button', 'btn', 'Start over'); reset.type = 'button';
+    reset.disabled = !canEdit();
+    reset.addEventListener('click', () => {
+      if (reset.dataset.armed !== '1') { reset.dataset.armed = '1'; reset.textContent = 'Click again to undo every change'; return; }
+      S.undo.push(S.tracks); S.redo = []; applyTracks(clone(S.base)); toast('Back to the render. Undo brings your edit back.');
+    });
+    row.append(copy, reset);
+    foot.append(row);
+    box.append(foot);
+  };
+  const showTab = (tab) => {
+    S.tab = tab;
+    $('tabNotes').setAttribute('aria-selected', String(tab === 'notes'));
+    $('tabChanges').setAttribute('aria-selected', String(tab === 'changes'));
+    $('paneNotes').hidden = tab !== 'notes';
+    $('paneChanges').hidden = tab !== 'changes';
+    $('noteFilter').hidden = tab !== 'notes';
+  };
+  $('tabNotes').addEventListener('click', () => showTab('notes'));
+  $('tabChanges').addEventListener('click', () => showTab('changes'));
+
+  /* ---------- copy for Claude ---------- */
   const notesAsText = () => {
-    const cfg = state.cfg || {};
-    const head = `Review notes: ${cfg.title || 'video'}${cfg.version ? `, ${cfg.version}` : ''}`;
+    const cfg = S.cfg || {};
+    const head = `Review notes: ${cfg.title || 'video'}${cfg.version ? `, ${cfg.version}` : ''}. Times and frames are in video.mp4 as rendered.`;
     const lines = ordered().map((n) => {
-      const sc = sceneAt(n.t);
       const spot = n.x != null ? `, spot ${Math.round(n.x * 100)}% across, ${Math.round(n.y * 100)}% down` : '';
-      return `${numberOf(n.id)}. [${n.status === 'done' ? 'resolved' : 'open'}] ${fmt(n.t)}, frame ${n.frame}${sc ? `, ${sc.name}` : ''}${spot}: ${n.text}`;
+      const on = n.target ? `, on ${n.target}` : '';
+      return `${numberOf(n.id)}. [${n.status === 'done' ? 'resolved' : 'open'}] ${fmt(n.t)}, frame ${n.frame}${on}${spot}: ${n.text}`;
     });
     return [head, ...(lines.length ? lines : ['No notes yet.'])].join('\n');
   };
-  $('copyNotes').addEventListener('click', async () => {
-    const text = notesAsText();
-    try { await navigator.clipboard.writeText(text); toast('Notes copied'); }
+  const copyAll = async () => {
+    const text = [notesAsText(), changesAsText()].filter(Boolean).join('\n\n');
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into Claude.'); }
     catch {
       const area = document.createElement('textarea');
       area.value = text; area.setAttribute('readonly', '');
@@ -559,48 +1747,52 @@ textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid va
       let ok = false;
       try { ok = document.execCommand('copy'); } catch { ok = false; }
       area.remove();
-      toast(ok ? 'Notes copied' : 'Copying was blocked. Select the notes list and copy it by hand.');
+      toast(ok ? 'Copied. Paste it into Claude.' : 'Copying was blocked. Select the notes by hand.');
     }
-  });
+  };
+  $('copyAll').addEventListener('click', copyAll);
 
+  /* ---------- connect to the folder, the shared page, or this browser ---------- */
   const resolveNames = async (user) => {
-    const ids = [...new Set(state.notes.map((n) => n.author).filter((id) => id && id !== state.me && !(id in state.names)))];
+    const ids = [...new Set(S.notes.map((n) => n.author).filter((id) => id && id !== S.me && !(id in S.names)))];
     if (!ids.length) return;
     try {
       const ps = await user.profiles(ids);
-      ids.forEach((id) => { state.names[id] = (ps[id] && ps[id].name) || 'Someone'; });
+      ids.forEach((id) => { S.names[id] = (ps[id] && ps[id].name) || 'Someone'; });
       renderNotes();
     } catch { /* names stay as "Someone" */ }
   };
-
+  const afterLoad = () => { renderAll(); seek(S.T); };
   const connect = async () => {
     const claude = window.claude;
-    const [db, user] = claude && claude.use
-      ? await Promise.all([claude.use('db'), claude.use('user')])
-      : [null, null];
+    const [db, user] = claude && claude.use ? await Promise.all([claude.use('db'), claude.use('user')]) : [null, null];
     if (!db) {
       try {
-        state.notes = await file.load();
-        state.mode = 'file';
-        $('meta').textContent += ' · notes save to notes.json in this folder';
+        const notes = await file.load('api/notes');
+        if (!Array.isArray(notes)) throw new Error('bad notes');
+        S.notes = notes; S.mode = 'file';
+        $('whereSaved').textContent = 'Saves to notes.json and edits.json in this folder';
+        try { restoreEdits(await file.load('api/edits')); } catch { /* an older server has no edits route */ }
       } catch {
-        state.notes = local.load();
-        state.mode = 'browser';
-        showBanner('Notes are saved in this browser only. Start the page with review-server.py to save them in the project folder, or use the copy button to paste them into Claude.');
+        S.notes = local.load(); S.mode = 'browser';
+        try { restoreEdits(JSON.parse(localStorage.getItem(storeKey(EDITS_KEY)) || 'null')); } catch { /* none */ }
+        showBanner('Notes and edits are saved in this browser only. Start the page with review-server.py to save them in the project folder, or use Copy for Claude.');
       }
-      renderNotes();
+      afterLoad();
       return;
     }
-    state.store = db;
-    state.mode = 'db';
+    S.store = db; S.mode = 'db';
+    $('whereSaved').textContent = 'Saves to this page for everyone';
     if (user) {
-      try { state.me = await user.id(); } catch { state.me = null; }
-      try { state.isOwner = await user.isOwner(); } catch { state.isOwner = false; }
+      try { S.me = await user.id(); } catch { S.me = null; }
+      try { S.isOwner = await user.isOwner(); } catch { S.isOwner = false; }
       try { if ((await user.can('data.write')) === false) setReadOnly(); } catch { /* keep inputs */ }
     }
+    try { const snap = await db.doc('edits/current').get(); if (snap.exists) restoreEdits(snap.data()); } catch { /* no edit yet */ }
+    afterLoad();
     db.collection('notes').onSnapshot((snap) => {
-      state.notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      renderNotes();
+      S.notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderNotes(); renderTimeline();
       if (user) resolveNames(user);
     }, (err) => {
       if (err && err.code === 'revoked') { showBanner('This page can no longer reach its notes. Reload to try again.'); return; }
@@ -608,69 +1800,104 @@ textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid va
     });
   };
 
-  /* ---------- playback ---------- */
-  const playIcon = () => {
-    $('playIcon').setAttribute('d', video.paused ? 'M4 2.5v11l9-5.5z' : 'M4 2.5h3v11H4zM9 2.5h3v11H9z');
-    $('play').setAttribute('aria-label', video.paused ? 'Play' : 'Pause');
+  /* ---------- buttons and keys ---------- */
+  const setTool = (tool) => { S.tool = tool; renderToolbar(); $('timeline').classList.toggle('razor', tool === 'razor' && canEdit()); if (tool !== 'razor') guide('razor-line', null); };
+  const setView = (view) => {
+    if (S.view === view) return;
+    if (S.playing) stop();
+    const mt = mapT(S.T).mt;
+    S.view = view;
+    const t = view === 'original' ? mt : toProgram(mt);
+    S.T = t == null ? 0 : t;
+    if (S.sel && !clipById(S.sel)) S.sel = null;
+    renderAll(); seek(S.T);
   };
-  const tick = () => {
-    const t = video.currentTime;
-    const f = frameAt(t);
-    $('time').textContent = fmt(t);
-    $('frame').textContent = `frame ${f}`;
-    $('playhead').style.left = pct(t);
-    const sc = sceneAt(t);
-    $('sceneNow').replaceChildren();
-    if (sc) { const b = document.createElement('b'); b.textContent = sc.name; $('sceneNow').append('Scene: ', b); }
-    renderPins();
-  };
-  let raf = 0;
-  const loop = () => { tick(); if (!video.paused) raf = requestAnimationFrame(loop); };
-  video.addEventListener('play', () => { playIcon(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); });
-  video.addEventListener('pause', () => { playIcon(); tick(); });
-  video.addEventListener('seeked', tick);
-  video.addEventListener('loadedmetadata', tick);
-  $('play').addEventListener('click', () => { if (video.paused) video.play().catch(() => toast('Click the video once to allow playback.')); else video.pause(); });
-  $('back').addEventListener('click', () => { video.pause(); seekFrame(frameAt(video.currentTime) - 1); });
-  $('fwd').addEventListener('click', () => { video.pause(); seekFrame(frameAt(video.currentTime) + 1); });
-  $('speed').addEventListener('change', (e) => { video.playbackRate = Number(e.target.value); });
-  $('showOpen').addEventListener('click', () => { state.filter = 'open'; $('showOpen').setAttribute('aria-pressed', 'true'); $('showAll').setAttribute('aria-pressed', 'false'); renderNotes(); });
-  $('showAll').addEventListener('click', () => { state.filter = 'all'; $('showAll').setAttribute('aria-pressed', 'true'); $('showOpen').setAttribute('aria-pressed', 'false'); renderNotes(); });
+  $('toolSelect').addEventListener('click', () => setTool('select'));
+  $('toolRazor').addEventListener('click', () => setTool(S.tool === 'razor' ? 'select' : 'razor'));
+  $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
+  $('snapBtn').addEventListener('click', () => { S.snap = !S.snap; renderToolbar(); });
+  $('viewEdited').addEventListener('click', () => setView('edited'));
+  $('viewOriginal').addEventListener('click', () => setView('original'));
+  $('keysBtn').addEventListener('click', () => { const open = $('keysCard').hidden; $('keysCard').hidden = !open; $('keysBtn').setAttribute('aria-expanded', String(open)); });
+  $('play').addEventListener('click', () => (S.playing ? stop() : play()));
+  $('back').addEventListener('click', () => { if (S.playing) stop(); seek(S.T - fr()); });
+  $('fwd').addEventListener('click', () => { if (S.playing) stop(); seek(S.T + fr()); });
+  $('speed').addEventListener('change', (e) => { S.rate = Number(e.target.value); video.playbackRate = S.rate; if (S.playing && !native()) S.last = performance.now(); });
+  $('showOpen').addEventListener('click', () => { S.filter = 'open'; $('showOpen').setAttribute('aria-pressed', 'true'); $('showAll').setAttribute('aria-pressed', 'false'); renderNotes(); renderTimeline(); });
+  $('showAll').addEventListener('click', () => { S.filter = 'all'; $('showAll').setAttribute('aria-pressed', 'true'); $('showOpen').setAttribute('aria-pressed', 'false'); renderNotes(); renderTimeline(); });
+  video.addEventListener('seeked', () => renderPins());
+  video.addEventListener('ended', () => { if (S.playing && native()) stop(); });
 
   document.addEventListener('keydown', (e) => {
     const typing = e.target.closest('textarea, input, select');
-    if (e.key === 'Escape') { if (state.draft) closeComposer(); return; }
+    if (e.key === 'Escape') {
+      if (S.draft) closeComposer(); else if (!$('keysCard').hidden) $('keysCard').hidden = true;
+      else if (S.tool !== 'select') setTool('select'); else select(null);
+      return;
+    }
     if (typing) { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') $('composer').requestSubmit(); return; }
-    if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+    if (e.target.closest('#splitter') && (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End')) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const k = e.key.toLowerCase();
+    if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+    if (mod) return;
+    if (e.key === ' ') { e.preventDefault(); if (S.playing) stop(); else play(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault(); video.pause();
-      const step = e.shiftKey ? fps() : 1;
-      seekFrame(frameAt(video.currentTime) + (e.key === 'ArrowRight' ? step : -step));
-    } else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openComposer(); }
+      e.preventDefault(); if (S.playing) stop();
+      const step = e.shiftKey ? S.fps : 1;
+      seek(S.T + (e.key === 'ArrowRight' ? step : -step) * fr());
+    } else if (e.key === 'Home') { e.preventDefault(); seek(0); }
+    else if (e.key === 'End') { e.preventDefault(); seek(progDur()); }
+    else if (k === 'n') { e.preventDefault(); openComposer(); }
+    else if (k === 'v') setTool('select');
+    else if (k === 'c' && canEdit()) setTool(S.tool === 'razor' ? 'select' : 'razor');
+    else if (k === 's' && canEdit()) { e.preventDefault(); splitAtPlayhead(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel && canEdit()) { e.preventDefault(); opRemove(S.sel); }
+    else if (e.key === '=' || e.key === '+') setZoom(S.pps * 1.4);
+    else if (e.key === '-' || e.key === '_') setZoom(S.pps / 1.4);
+    else if (e.key === '\\') fitZoom();
   });
 
   /* ---------- start ---------- */
   const start = async () => {
     try {
-      const res = await fetch('review.json');
+      const res = await fetch('review.json', { cache: 'no-store' });
       if (!res.ok) throw new Error('missing');
-      state.cfg = await res.json();
+      S.cfg = await res.json();
     } catch {
-      state.cfg = { title: 'Video review', fps: 30, duration: 0, scenes: [], moments: [], video: 'video.mp4' };
-      showBanner('This page has no review.json next to it, so the timeline has no scenes. The video still plays.');
+      S.cfg = { title: 'Video review', fps: 30, duration: 0, scenes: [], video: 'video.mp4' };
+      showBanner('This page has no review.json next to it, so the timeline has one plain clip. The video still plays.');
     }
-    const cfg = state.cfg;
+    const cfg = S.cfg;
+    S.fps = Number(cfg.fps) || 30;
     document.title = `${cfg.title} · Review`;
     $('title').textContent = cfg.title;
-    $('meta').textContent = [cfg.size, `${cfg.fps} fps`, cfg.duration ? `${cfg.duration} s` : '', cfg.bpm ? `${cfg.bpm} BPM` : '', cfg.version].filter(Boolean).join(' · ');
+    $('meta').textContent = [cfg.size, `${S.fps} fps`, cfg.duration ? `${cfg.duration} s` : '', cfg.bpm ? `${cfg.bpm} BPM` : '', cfg.version].filter(Boolean).join(' · ');
+    if (cfg.size) { const [w, h] = String(cfg.size).split(/\D+/).map(Number); if (w && h) { S.ar = w / h; S.vw = w; } }
     video.src = cfg.video || 'video.mp4';
     if (cfg.poster) video.poster = cfg.poster;
-    if (cfg.size) { const [w, h] = cfg.size.split(/\D+/).map(Number); if (w && h) $('stage').style.aspectRatio = `${w} / ${h}`; }
-    video.addEventListener('loadedmetadata', () => { if (!cfg.duration) { cfg.duration = video.duration; drawTimeline(); renderNotes(); } });
-    drawTimeline();
-    renderNotes();
-    tick();
-    connect();
+    if (!cfg.duration || !cfg.size) {
+      await once(video, 'loadedmetadata', 10000);
+      if (!cfg.duration && video.duration) cfg.duration = video.duration;
+      if (!cfg.size && video.videoWidth) { S.ar = video.videoWidth / video.videoHeight; S.vw = video.videoWidth; }
+    }
+    S.dur = Number(cfg.duration) || 1;
+    S.base = layout(readTracks(cfg));
+    S.tracks = clone(S.base);
+    restoreMonitor();
+    fitFrame();
+    fitZoom();
+    renderAll();
+    seek(0);
+    if (video.readyState >= 2) makeThumbs(); else video.addEventListener('loadeddata', () => { makeThumbs(); }, { once: true });
+    S.base.forEach((t) => { if (t.audio) loadPeaks(t.audio); });
+    await connect();
+    let savedLayout = null;
+    try { savedLayout = localStorage.getItem(LAYOUT_KEY); } catch { savedLayout = null; }
+    if (!savedLayout) defaultMonitor();
+    fitZoom();
   };
   start();
 })();

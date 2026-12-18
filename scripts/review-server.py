@@ -1,9 +1,9 @@
 """
-Serve a review folder on this computer and keep its notes in the folder, as notes.json.
+Serve a review folder on this computer and keep its notes and timeline edits in the folder.
 
 The review page (review/player.html, copied in as index.html) finds this server and saves
-every note straight to notes.json, so the notes live in the project with everything else.
-Only this computer can reach the server.
+every note straight to notes.json, and every timeline edit to edits.json, so both live in the
+project with everything else. Only this computer can reach the server.
 
     python3 scripts/review-server.py <review-folder> [--port 8790]
 
@@ -22,17 +22,43 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 NOTES_FILE = "notes.json"
+EDITS_FILE = "edits.json"
 MAX_BODY_BYTES = 2 * 1024 * 1024
 RANGE_PATTERN = re.compile(r"bytes=(\d*)-(\d*)$")
 
 
-def write_notes(folder: Path, notes: list) -> None:
-    """Write the notes atomically, so a crash never leaves half a file."""
-    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".notes-", suffix=".json")
+def write_json(folder: Path, name: str, data: object) -> None:
+    """Write a file atomically, so a crash never leaves half a file."""
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".save-", suffix=".json")
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(notes, fh, ensure_ascii=False, indent=2)
+        json.dump(data, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
-    os.replace(tmp, folder / NOTES_FILE)
+    os.replace(tmp, folder / name)
+
+
+def read_edits(folder: Path) -> dict:
+    path = folder / EDITS_FILE
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data if isinstance(data, dict) else {}
+
+
+def valid_edits(data: object) -> bool:
+    """An edit is the version it belongs to, the changes in words, and the edited tracks."""
+    if not isinstance(data, dict) or not isinstance(data.get("tracks"), list):
+        return False
+    if not isinstance(data.get("changes", ""), str):
+        return False
+    for track in data["tracks"]:
+        if not isinstance(track, dict) or not isinstance(track.get("clips"), list):
+            return False
+        for clip in track["clips"]:
+            if not isinstance(clip, dict) or not isinstance(clip.get("id"), str):
+                return False
+            if not all(isinstance(clip.get(k), (int, float)) for k in ("start", "end", "renderStart")):
+                return False
+    return True
 
 
 def read_notes(folder: Path) -> list:
@@ -83,6 +109,12 @@ class ReviewHandler(SimpleHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self) -> None:
+        if self.path.split("?")[0] == "/api/edits":
+            try:
+                self.send_json(HTTPStatus.OK, read_edits(self.folder))
+            except (OSError, json.JSONDecodeError):
+                self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "edits.json could not be read"})
+            return
         if self.path.split("?")[0] == "/api/notes":
             try:
                 self.send_json(HTTPStatus.OK, read_notes(self.folder))
@@ -95,29 +127,38 @@ class ReviewHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_PUT(self) -> None:
-        if self.path.split("?")[0] != "/api/notes":
+        route = self.path.split("?")[0]
+        if route not in ("/api/notes", "/api/edits"):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "unknown path"})
             return
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY_BYTES:
-            self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "notes must be under 2 MB"})
+            self.send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "a save must be under 2 MB"})
             return
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "notes were not valid JSON"})
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "the save was not valid JSON"})
             return
-        if not valid_notes(data):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "each note needs id, t, frame and text"})
+        if route == "/api/notes":
+            name, ok, why = NOTES_FILE, valid_notes(data), "each note needs id, t, frame and text"
+        else:
+            name, ok, why = EDITS_FILE, valid_edits(data), "an edit needs tracks of clips with id, start, end and renderStart"
+        if not ok:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": why})
             return
         try:
-            write_notes(self.folder, data)
+            write_json(self.folder, name, data)
         except OSError as err:
-            print(f"Could not write notes: {err}", file=sys.stderr)
-            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "notes.json could not be written"})
+            print(f"Could not write {name}: {err}", file=sys.stderr)
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{name} could not be written"})
             return
-        print(f"Saved {len(data)} notes to {self.folder / NOTES_FILE}")
-        self.send_json(HTTPStatus.OK, {"saved": len(data)})
+        if route == "/api/notes":
+            print(f"Saved {len(data)} notes to {self.folder / NOTES_FILE}")
+        else:
+            changed = data.get("changes", "").count("\n- ")
+            print(f"Saved the timeline edit ({changed} changes) to {self.folder / EDITS_FILE}")
+        self.send_json(HTTPStatus.OK, {"saved": name})
 
     def send_range(self) -> None:
         """Answer a partial request, so the browser can seek inside the video."""
@@ -192,6 +233,7 @@ def main() -> int:
         return 1
     print(f"Review page: http://localhost:{args.port}/")
     print(f"Notes save to: {folder / NOTES_FILE}")
+    print(f"Timeline edits save to: {folder / EDITS_FILE}")
     print("Stop with Ctrl+C.")
     try:
         server.serve_forever()

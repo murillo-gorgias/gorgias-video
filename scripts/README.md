@@ -29,7 +29,7 @@ Every script here has run on finished videos.
 | `loudness.sh` | Integrated loudness, loudness range and true peak, with a verdict against the −12 LUFS and −1 dBTP targets. | `scripts/loudness.sh out/master.mp4` |
 | `audio-check.py` | Measures a mix when nobody can listen yet: tonal balance against a reference, loudness per bar, each drop against its build, a planned silence, stereo width per band. | `python3 scripts/audio-check.py balance\|bars\|drops\|gap\|width <mix.wav> ...` |
 | `sfx-prominence.py` | How far each interface sound stands out over the music around it, with the levels that read. | `python3 scripts/sfx-prominence.py music.wav ui.wav --gain 1.5 --at 9,10.75 --typing 6.5-8.8` |
-| `review-server.py` | Serves a review page on this computer and saves its notes to `notes.json` in the review folder. Answers partial requests so the video seeks frame by frame. `review/README.md` has the setup. | `python3 scripts/review-server.py review [--port 8790]` |
+| `review-server.py` | Serves a review page on this computer and saves its notes to `notes.json` and its timeline edit to `edits.json` in the review folder. Answers partial requests so the video seeks frame by frame. `review/README.md` has the setup. | `python3 scripts/review-server.py review [--port 8790]` |
 | `side-by-side.sh` | Stacks two videos next to each other for comparing a light copy with its master. | `scripts/side-by-side.sh master.mp4 light.mp4 compare.mp4` |
 
 ## Export
