@@ -9,7 +9,7 @@ For a short clip inside a designed scene, such as a background or a picture in a
 1. **Start from the footage starter.** Copy `examples/footage/` into the video's folder and follow its `README.md`. Put the recordings in `raw/`.
 2. **Transcribe each recording.** `python3 <skill>/scripts/transcribe.py raw/talk.mp4 raw/talk.words.json --hint "Gorgias, product names"`. A 34-second recording takes about 10 seconds. The hint helps with names.
 3. **Read the footage.** `python3 <skill>/scripts/footage-report.py report raw/*.mp4`. Read `report/report.md` and the contact sheets. They give each clip's size and length, where the shots change, where the speaker pauses, and what is said when.
-4. **Fix the words.** The recogniser mishears names and numbers ("2037" for 2027). Ask the person who recorded it, or check against their script. List each fix in `fix` in the edit list. The fixes reach the captions; the recording is never changed.
+4. **Fix the words.** The recogniser mishears names and numbers (a year off by ten). Ask the person who recorded it, or check against their script. List each fix in `fix` in the edit list. The fixes reach the captions; the recording is never changed.
 5. **Plan the edit from the transcript.** Pick the sentences that tell the story, in the order they work best. Write each one as a cut in `edit.json`, naming its first and last words.
 6. **Check it.** `edit.py check edit.json` prints each cut, what is said in it, and every risky cut point. Fix every warning before rendering.
 7. **Render it.** `edit.py render edit.json` writes the cut footage, its sound, the cut timings and the words on the edit's clock. It stops if picture and sound would drift apart.
@@ -25,10 +25,10 @@ Claude cannot watch or listen. It plans from the transcript and the contact shee
 {
   "width": 1080, "height": 1350, "fps": 30,
   "sources": {"talk": {"file": "raw/talk.mp4", "words": "raw/talk.words.json"}},
-  "fix": {"2037": "2027", "Gorgeous": "Gorgias"},
+  "fix": {"Gorgeous": "Gorgias", "2035": "2025"},
   "cuts": [
-    {"name": "hook", "source": "talk", "from": "I think in", "to": "couple of things."},
-    {"name": "point", "source": "talk", "from": "we're getting used", "to": "certain products.", "zoom": 1.12, "focus": [0.4, 0.3]}
+    {"name": "hook", "source": "talk", "from": "Most teams answer", "to": "the same question twice."},
+    {"name": "point", "source": "talk", "from": "So we built", "to": "before they ask.", "zoom": 1.12, "focus": [0.4, 0.3]}
   ]
 }
 ```
@@ -57,7 +57,7 @@ Claude cannot watch or listen. It plans from the transcript and the contact shee
 ## Editing rules
 
 - **The strongest sentence goes first.** The first three seconds decide whether people keep watching. Move the hook to the front even if it was said later.
-- **Cut whole sentences.** Drop restarts and filler phrases ("I think what's going to happen is") inside a sentence only where the sentence still reads.
+- **Cut whole sentences.** Drop restarts and filler phrases ("what I mean is", "you know") inside a sentence only where the sentence still reads.
 - **A jump cut needs a change of framing.** Two parts of one shot side by side make the speaker twitch. Punch in (`zoom` 1.12) on one side and back to 1.0 on the next. Alternate, so the punch-in never builds up.
 - **Keep the speaker's rhythm.** On a talk to camera, a cut every 3 to 6 seconds keeps it moving without feeling chopped.
 - **No cut under 0.6 s.** It reads as a glitch.

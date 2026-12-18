@@ -19,13 +19,13 @@ export const BAR = BEAT * 4;
  * The title card at the top, there from frame 0 to the end: frame 0 is the cover image on
  * social platforms, so the title must already be on it.
  */
-export const TITLE = {lines: ['Where is CX', 'going in 2027?']};
+export const TITLE = {lines: ['Your question', 'goes here?']};
 
 /** How far the captions sit from the bottom, in px on a 1080 px wide frame. */
 export const CAPTION_BOTTOM = 170;
 
 /** Words whose coral highlight stays on after they are said, matched without punctuation and case. */
-export const KEY_WORDS = ['2027', 'agentic', 'post-sale'];
+export const KEY_WORDS = ['Gorgias'];
 
 /** Captions: how long a page stays after its last word when the next one is not due yet. */
 export const CAPTION_HOLD = 0.6;
