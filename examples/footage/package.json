@@ -1,0 +1,12 @@
+{
+  "name": "gorgias-video-footage",
+  "private": true,
+  "type": "module",
+  "description": "A footage edit for the gorgias-video skill: cut recordings with edit.py, then add a title, captions and a music bed. Copy this folder, then change it.",
+  "scripts": {
+    "edit": "python3 \"${GORGIAS_VIDEO_SKILL:-$HOME/.claude/skills/gorgias-video}/scripts/edit.py\" render edit.json",
+    "check": "python3 \"${GORGIAS_VIDEO_SKILL:-$HOME/.claude/skills/gorgias-video}/scripts/edit.py\" check edit.json",
+    "score": "node --experimental-strip-types score.ts",
+    "preview": "node \"${GORGIAS_VIDEO_SKILL:-$HOME/.claude/skills/gorgias-video}/scripts/preview.js\" ."
+  }
+}

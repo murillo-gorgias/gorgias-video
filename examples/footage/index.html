@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gorgias footage edit</title>
+<style>
+  @font-face { font-family: 'Feature Deck'; src: url('/brand/2026/fonts/FeatureDeck-Regular-Web.woff2') format('woff2'); font-weight: 400; font-display: block; }
+  @font-face { font-family: 'Inter Variable'; src: url('/brand/2026/fonts/InterVariable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+  /* Transparent: the page is the graphics layer. The footage goes under it in assemble.sh --under. */
+  html, body { margin: 0; background: transparent; }
+  body { position: relative; overflow: hidden; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+</style>
+</head>
+<body>
+<script>
+  /* Size, frame rate and length come from out/edit.js; video.js fills them in. */
+  window.VIDEO = {
+    width: 1080,
+    height: 1350,
+    fps: 30,
+    frames: 1,
+    fonts: ['400 20px "Feature Deck"', '600 20px "Inter Variable"'],
+    audio: 'out/mix.wav',
+    backdrop: 'out/edit.mp4',
+  };
+</script>
+<script src="runtime.js"></script>
+<script type="module" src="video.js"></script>
+</body>
+</html>

@@ -90,7 +90,14 @@ Keep one brand kit folder per computer, outside any video project and outside th
 
 The skill makes complete videos without any of this. Skip it unless your videos need a voice or generated media.
 
-- **Captions from a voice recording:** install Whisper, `pip3 install -U openai-whisper`.
+- **Editing recordings, and captions from speech:** install whisper.cpp and its English model (about 490 MB):
+
+  ```sh
+  brew install whisper-cpp
+  mkdir -p ~/.cache/whisper-cpp
+  curl -L -o ~/.cache/whisper-cpp/ggml-small.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin
+  ```
+
 - **A generated voiceover:** the `voice-elevenlabs` add-on. Claude writes the lines, ElevenLabs reads them, and the words on screen light up as they are said. It needs your own ElevenLabs account, and every take spends your credits. Set it up with an API key or the ElevenLabs connector, as `addons/voice-elevenlabs/ADDON.md` describes.
 - **Generated pictures, footage and sound:** the `media-higgsfield` add-on. Claude makes backgrounds, short clips and sound effects, fixes your own pictures and clips, and saves every result into the video's folder with a record of what it cost. It needs your own Higgsfield account and the Higgsfield connector, as `addons/media-higgsfield/ADDON.md` describes. Every generation spends your credits, and Claude quotes the price first.
 
@@ -124,6 +131,7 @@ Example requests:
 - "Use the gorgias-video skill to make a 20-second LinkedIn video about our new order tracking."
 - "Make an animated GIF for an email header that shows AI Agent answering a question."
 - "Turn this brief into a beat sheet for a 30-second YouTube video." Then paste the brief.
+- "Here are three recordings of our CEO. Cut a 30-second LinkedIn video with captions." Put the recordings in the folder first. Claude transcribes them, plans the cuts from the transcript, and shows you the edit.
 - "Add a voiceover to this video." Claude uses the voice add-on if you set it up. If not, it says what the add-on needs and offers a free placeholder voice.
 - "Put a short clip of a busy warehouse behind the headline." Claude uses the Higgsfield add-on if you set it up, and quotes the price before making anything.
 
@@ -151,6 +159,7 @@ Claude follows the workflow in `SKILL.md`:
 | `npm run score` says `Cannot find module` with a path ending in `scripts/synth/dsp.ts` | The skill is not at `~/.claude/skills/gorgias-video`. Set `GORGIAS_VIDEO_SKILL` to its path (step 2). |
 | The preview shows a plain system font and no logo | The folder is being served some other way, such as `python3 -m http.server`. Use `npm run preview`. |
 | `No ElevenLabs API key` | The voice add-on is not set up. Follow `addons/voice-elevenlabs/ADDON.md`, or make the video without a generated voice. |
+| `whisper.cpp is not installed` or `No speech model at` | Follow the whisper.cpp step in step 6 of "Set it up". |
 | Claude says the Higgsfield tools are missing, or asks you to sign in | The Higgsfield add-on is not set up. Follow `addons/media-higgsfield/ADDON.md`, or make the video without generated media. |
 | Claude does not seem to know the skill | Check that `~/.claude/skills/gorgias-video/SKILL.md` exists, then restart Claude Code. |
 
@@ -161,5 +170,6 @@ Claude follows the workflow in `SKILL.md`:
 - `reference/tools/capture-pipeline.md`: how a video is built as a web page and photographed frame by frame.
 - `scripts/`: the repeatable jobs as ffmpeg, Python and Node scripts: capture, preview, music, mixing, checks and exports. `scripts/README.md` lists each one.
 - `examples/starter/`: the starter video. Copy it for each new video.
+- `examples/footage/`: the starter for a video cut from recordings.
 - `review/`: the review page for notes pinned to exact frames.
 - `addons/`: optional capabilities that need a paid service you bring, one folder each. `addons/README.md` lists them.

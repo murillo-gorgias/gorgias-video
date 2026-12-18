@@ -1,0 +1,6 @@
+# Copied in by the reader, never shipped with the skill (see README.md).
+runtime.js
+# Recordings and everything made from them stay out of git.
+raw/
+out/
+report/

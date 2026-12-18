@@ -18,8 +18,14 @@ import {isAbsolute, join} from 'node:path';
 import {SR, type Stereo} from './dsp.ts';
 import * as S from './studio.ts';
 
+/** A stretch of speech: when it starts and how long it runs. */
+export type Span = {readonly start: number; readonly seconds: number};
+
 /** One spoken line: its file (relative to the project), when it starts and how long it runs. */
-export type VoiceLine = {readonly file: string; readonly start: number; readonly seconds: number};
+export type VoiceLine = Span & {readonly file: string};
+
+/** A word with its times, in the caption format (reference/speech.md). */
+export type Word = {readonly text: string; readonly startMs: number; readonly endMs: number};
 
 /**
  * How the voice sits in the mix. Measured on finished videos:
@@ -57,13 +63,35 @@ export const loadVoice = (lines: readonly VoiceLine[], projectDir: string, secon
     const file = isAbsolute(line.file) ? line.file : join(projectDir, line.file);
     S.place(voice, readMono(file), line.start, 1, 0);
   }
-  S.eq(voice, () => [new S.Filter().hp(90), new S.Filter().peak(260, 1, -1.5), new S.Filter().peak(3800, 1, 1.5)]);
-  S.compress(voice, {threshold: -22, ratio: 2.5, attack: 0.006, release: 0.1, knee: 6, makeup: 0});
+  cleanVoice(voice);
   return voice;
 };
 
+/** Clean a voice in place: a low cut, a little mud out, a little presence in, gentle compression. */
+export const cleanVoice = (voice: Stereo): void => {
+  S.eq(voice, () => [new S.Filter().hp(90), new S.Filter().peak(260, 1, -1.5), new S.Filter().peak(3800, 1, 1.5)]);
+  S.compress(voice, {threshold: -22, ratio: 2.5, attack: 0.006, release: 0.1, knee: 6, makeup: 0});
+};
+
+/**
+ * The stretches where someone speaks, from word timings: words closer than `gap` seconds join
+ * one stretch. Use them with duckCurve when the voice is a recording, such as the sound of a
+ * footage edit (`edit-words.json` from edit.py).
+ */
+export const speechSpans = (words: readonly Word[], gap = 0.4): Span[] => {
+  const spans: Array<{start: number; end: number}> = [];
+  for (const w of words) {
+    const start = w.startMs / 1000;
+    const end = w.endMs / 1000;
+    const last = spans[spans.length - 1];
+    if (last && start - last.end <= gap) spans[spans.length - 1] = {start: last.start, end: Math.max(last.end, end)};
+    else spans.push({start, end});
+  }
+  return spans.map(({start, end}) => ({start, seconds: end - start}));
+};
+
 /** A gain curve that drops by `db` under every line, ramping down before it and back up after. All ones with no lines. */
-export const duckCurve = (lines: readonly VoiceLine[], seconds: number, db: number): Float32Array => {
+export const duckCurve = (lines: readonly Span[], seconds: number, db: number): Float32Array => {
   const points: Array<[number, number]> = [[0, 1]];
   for (const {start, seconds: length} of lines) {
     points.push([Math.max(0, start - VOICE.attack), 1], [start, S.db(db)], [start + length, S.db(db)], [Math.min(seconds, start + length + VOICE.release), 1]);
@@ -86,7 +114,7 @@ export const levelVoice = (voice: Stereo, bedLufs: number): Stereo => {
  * How hard the limiter works, under the voice and outside it: gain reduction per 50 ms block.
  * Aim for a median of about 1 dB under the voice. More squashes the words.
  */
-export const limiterReport = (premix: Stereo, master: Stereo, driveDb: number, lines: readonly VoiceLine[]): string => {
+export const limiterReport = (premix: Stereo, master: Stereo, driveDb: number, lines: readonly Span[]): string => {
   const drive = S.db(driveDb);
   const block = Math.round(0.05 * SR);
   const inVoice: number[] = [];

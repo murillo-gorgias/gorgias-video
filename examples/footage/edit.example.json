@@ -1,0 +1,14 @@
+{
+  "width": 1080,
+  "height": 1350,
+  "fps": 30,
+  "sources": {
+    "talk": {"file": "raw/talk.mp4", "words": "raw/talk.words.json"}
+  },
+  "fix": {"Gorgeous": "Gorgias"},
+  "cuts": [
+    {"name": "hook", "source": "talk", "from": "First words of the hook", "to": "last words of the hook."},
+    {"name": "point", "source": "talk", "from": "First words of the point", "to": "its last words.", "zoom": 1.12, "focus": [0.5, 0.3]},
+    {"name": "close", "source": "talk", "from": "First words of the close", "to": "its last words."}
+  ]
+}

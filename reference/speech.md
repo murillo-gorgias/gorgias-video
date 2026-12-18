@@ -28,9 +28,11 @@ A caption file is a list of words. Each word has a start time, an end time, the 
 
 ## Transcribing
 
-`transcribe.py` runs Whisper locally and writes the caption file above. It needs the `openai-whisper` Python package and ffmpeg. The script prints the install command if the package is missing.
+`transcribe.py` runs Whisper locally, through whisper.cpp, and writes the caption file above. It also prints the transcript as timed sentences. It needs `brew install whisper-cpp`, a model file and ffmpeg; the script prints the steps if either is missing. A 34-second recording takes about 10 seconds.
 
-- **Use `small.en` for English.** It is fast and accurate enough for clean speech. For other languages, use `small` and set the language.
+- **Use `small.en` for English.** It is fast and accurate enough for clean speech. For other languages, use `small`.
+- **Pass the names with `--hint`,** such as `--hint "Gorgias, agentic e-commerce"`. It fixes names. Numbers stay unreliable: "2027" came out as "2037" and "1927". Check every number.
+- **Word times run up to 0.1 s late.** Light captions 0.08 s early. For cutting, `edit.py` places cut points by the sound, not by the word times.
 - **Clean the audio first** if it is noisy: a highpass at 80 Hz and a light normalise.
 - **Check the result against the script.** Whisper mishears product names. Replace "Gorgeous" with "Gorgias" before the captions go on screen. Keep the timing, change the text.
 

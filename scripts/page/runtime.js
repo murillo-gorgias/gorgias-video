@@ -22,6 +22,11 @@
  *
  * In a browser, `?play` runs the video on a clock with sound, `?frame=N` shows one frame,
  * `?play&from=10` starts at 10 s. The capture script never uses the clock.
+ *
+ * Footage under the page: `VIDEO.backdrop = 'out/edit.mp4'` shows that video behind the page
+ * in the browser preview only (`?play` and `?frame=N`), so graphics can be judged against the
+ * footage. The capture never shows it: capture with --transparent and lay the frames over the
+ * footage with `assemble.sh --under`.
  */
 (function () {
   'use strict';
@@ -144,9 +149,25 @@
 
   const params = new URLSearchParams(location.search);
 
+  /** The footage behind the page, for the preview only. Null when the page has none. */
+  const backdrop = () => {
+    const c = cfg();
+    if (!c.backdrop) return null;
+    const el = document.createElement('video');
+    el.src = c.backdrop;
+    el.muted = true;
+    el.playsInline = true;
+    el.preload = 'auto';
+    Object.assign(el.style, {position: 'fixed', left: '0', top: '0', width: `${c.width}px`, height: `${c.height}px`, objectFit: 'cover', zIndex: '-1'});
+    document.body.prepend(el);
+    return el;
+  };
+
   const preview = () => {
     const c = cfg();
     const from = Number(params.get('from') || 0);
+    const footage = backdrop();
+    if (footage) footage.currentTime = from;
     let audio = null;
     if (c.audio) {
       audio = new Audio(c.audio);
@@ -162,6 +183,7 @@
     };
     const go = () => {
       if (audio) audio.play().catch(() => null);
+      if (footage) footage.play().catch(() => null);
       requestAnimationFrame(tick);
     };
     // Browsers only play sound after a click. Show frame 0, then start on the first click.
@@ -203,7 +225,12 @@
     document.body.style.overflow = 'hidden';
     loadFonts().then(() => {
       if (params.has('play')) preview();
-      else setFrame(Number(params.get('frame') || 0));
+      else {
+        const n = Number(params.get('frame') || 0);
+        const footage = params.has('frame') ? backdrop() : null;
+        if (footage) footage.currentTime = n / c.fps;
+        setFrame(n);
+      }
     });
   });
 })();

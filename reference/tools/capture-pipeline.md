@@ -64,6 +64,8 @@ The script prints the line for `CLIPS` in `timeline.js`. In the scene, put an `i
 
 The clip's own sound is dropped. Sound comes from the score, so it stays on the beat grid.
 
+When recordings are the whole video rather than a part of a scene, cut them with `edit.py` instead (`reference/footage.md`). The page then becomes a transparent graphics layer: set `VIDEO.backdrop` to the cut footage to see it behind the page in the preview, capture with `--transparent`, and join the two with `assemble.sh out/overlay 30 out/mix.wav out/final.mp4 --under out/edit.mp4`.
+
 ## Preview in a browser
 
 Serve the folder with `node <skill>/scripts/preview.js <project>` (checked 2026-11-04) and open http://127.0.0.1:8787/?play to watch the video with sound. Click once: browsers only play sound after a click. The runtime runs a clock from the real time and calls `onFrame` with the matching frame, so the preview and the capture draw from the same code. `?frame=120` shows one frame still. `?play&from=10` starts at 10 s. The preview drops frames on heavy scenes; the capture never does. Verify on a rendered file, never the preview.

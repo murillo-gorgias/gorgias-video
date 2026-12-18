@@ -26,6 +26,8 @@ Lay the last frame of one scene next to the first frame of the next with `contac
 python3 scripts/contact-sheet.py cuts.png f0119.png f0120.png f0299.png f0300.png
 ```
 
+**In a footage edit,** run `edit.py check edit.json` first: it flags cut points that land on sound and cuts under 0.6 s. `edit.py render` then refuses to finish if picture and sound would drift. Lay frames either side of each cut on a contact sheet (the times are in `out/edit.js`) and look for a jump cut without a change of framing.
+
 ## The contact sheet
 
 Capture a frame every half second (`capture.js --every 0.5`) and lay them out with `contact-sheet.py`. One image shows the whole video's pacing. Read it left to right and ask: does the story move? Is anything on screen too long or too short? Does any frame look empty?
