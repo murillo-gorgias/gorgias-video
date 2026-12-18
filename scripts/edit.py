@@ -8,7 +8,7 @@ The edit list (reference/footage.md has the full format):
 
     {"width": 1080, "height": 1350, "fps": 30,
      "sources": {"talk": {"file": "raw/talk.mp4", "words": "raw/talk.words.json"}},
-     "fix": {"2037": "2027"},
+     "fix": {"Gorgeous": "Gorgias"},
      "cuts": [
        {"name": "hook", "source": "talk", "from": "I think in", "to": "e-commerce."},
        {"name": "point", "source": "talk", "in": 4.0, "out": 9.5, "zoom": 1.12, "focus": [0.5, 0.3]}

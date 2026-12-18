@@ -8,7 +8,7 @@ format in reference/speech.md. Pages break on sentence ends, on gaps over 0.6 s,
 words. Also prints the transcript as timed sentences, which is what an edit is planned from.
 
 --hint passes a short list of expected terms to the recogniser, such as product names:
---hint "Gorgias, agentic e-commerce, post-sale". It helps with names. It does not fix numbers:
+--hint "Gorgias, AI Agent, Shopify". It helps with names. It does not fix numbers:
 years and figures still need checking against the script or by the person who recorded them.
 
 Uses whisper.cpp (checked 2026-12-18 with 1.9.6). Install it once:
