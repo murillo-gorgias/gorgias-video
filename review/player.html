@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Video Review</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -229,7 +230,7 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
 .change-foot .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--head); color: var(--paper); padding: 9px 14px; border-radius: 8px; font-size: 13px; z-index: 40; }
 .keys { position: relative; }
-.keys-card { position: absolute; right: 0; bottom: calc(100% + 8px); width: 300px; background: var(--head); color: var(--paper); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; z-index: 20; display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.keys-card { position: fixed; width: 300px; background: var(--head); color: var(--paper); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; z-index: 20; display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
 .keys-card kbd { background: transparent; color: var(--paper); border-color: rgba(252, 250, 248, 0.4); justify-self: start; }
 
 @media (max-width: 960px) {
@@ -2025,7 +2026,7 @@ textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid va
   $('snapBtn').addEventListener('click', () => { S.snap = !S.snap; renderToolbar(); });
   $('viewEdited').addEventListener('click', () => setView('edited'));
   $('viewOriginal').addEventListener('click', () => setView('original'));
-  $('keysBtn').addEventListener('click', () => { const open = $('keysCard').hidden; $('keysCard').hidden = !open; $('keysBtn').setAttribute('aria-expanded', String(open)); });
+  $('keysBtn').addEventListener('click', () => { const open = $('keysCard').hidden; if (open) { const r = $('keysBtn').getBoundingClientRect(); $('keysCard').style.right = (innerWidth - r.right) + 'px'; $('keysCard').style.bottom = (innerHeight - r.top + 8) + 'px'; } $('keysCard').hidden = !open; $('keysBtn').setAttribute('aria-expanded', String(open)); });
   $('play').addEventListener('click', () => (S.playing ? stop() : play()));
   $('back').addEventListener('click', () => { if (S.playing) stop(); seek(S.T - fr()); });
   $('fwd').addEventListener('click', () => { if (S.playing) stop(); seek(S.T + fr()); });
